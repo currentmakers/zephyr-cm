@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 CurrentMakers
+
+config BOARD_COLIBRI_MCU6
+	select SOC_STM32H735XX

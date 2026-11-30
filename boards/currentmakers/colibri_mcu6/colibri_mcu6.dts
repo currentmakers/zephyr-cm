@@ -1,0 +1,236 @@
+/*
+ * Copyright (c) 2026 CurrentMakers
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Colibri MCU6: STM32H735RGV6 (VFQFPN-68), 16 MHz HSE, no LSE.
+ * Pin map: specifications/hardware-reference.md §1-2 (from the rev A netlist).
+ */
+
+/dts-v1/;
+#include <st/h7/stm32h735Xg.dtsi>
+#include <st/h7/stm32h735rgvx-pinctrl.dtsi>
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/i2c/i2c.h>
+
+/ {
+	model = "CurrentMakers Colibri MCU6";
+	compatible = "currentmakers,colibri-mcu6";
+
+	chosen {
+		zephyr,console = &usart2;
+		zephyr,shell-uart = &usart2;
+		zephyr,sram = &sram0;
+		zephyr,dtcm = &dtcm;
+		zephyr,itcm = &itcm;
+		zephyr,flash = &flash0;
+		zephyr,uart-mcumgr = &cdc_acm_uart0;
+	};
+
+	leds {
+		compatible = "gpio-leds";
+
+		/* Colour assignment copied from MCU3; verify on hardware. */
+		green_led: led_0 {
+			gpios = <&gpiob 14 GPIO_ACTIVE_HIGH>;
+			label = "LED1";
+		};
+
+		red_led: led_1 {
+			gpios = <&gpiob 13 GPIO_ACTIVE_HIGH>;
+			label = "LED2";
+		};
+	};
+
+	aliases {
+		led0 = &green_led;
+		led1 = &red_led;
+		storage-mcu-partition = &storage_mcu_partition;
+	};
+
+	/* Same indices as colibri_mcu3, so the existing shield keeps resolving. */
+	mcu_connector: mcu-slot-connector {
+		compatible = "gpio-nexus";
+		#gpio-cells = <2>;
+		gpio-map-mask = <0xffffffff 0xffffffff>;
+		gpio-map-pass-thru = <0 0>;
+		gpio-map = <1 0 &gpiob 8 0>,	/* AUX1: ~WD_ENABLE on Colibri 8 rev B */
+			   <2 0 &gpiob 10 0>,	/* AUX2: WD_KICK */
+			   <3 0 &gpiob 12 0>,	/* AUX3: ~COMM_INT */
+			   <4 0 &gpiob 15 0>,	/* AUX4: COMM_CTRL */
+			   <5 0 &gpioa 15 0>;	/* ~IO_RST */
+	};
+
+	slot_count: slot-count {
+		compatible = "gpio-keys";
+		bit0: bit_0 { gpios = <&gpioc 4 GPIO_ACTIVE_HIGH>; };
+		bit1: bit_1 { gpios = <&gpioc 5 GPIO_ACTIVE_HIGH>; };
+		bit2: bit_2 { gpios = <&gpioc 6 GPIO_ACTIVE_HIGH>; };
+		bit3: bit_3 { gpios = <&gpioc 7 GPIO_ACTIVE_HIGH>; };
+		bit4: bit_4 { gpios = <&gpioc 9 GPIO_ACTIVE_HIGH>; };
+	};
+
+	fstab_mcu {
+		compatible = "zephyr,fstab";
+		lfs_mcu: lfs_mcu {
+			compatible = "zephyr,fstab,littlefs";
+			read-size = <32>;
+			prog-size = <32>;
+			cache-size = <256>;
+			lookahead-size = <64>;
+			block-cycles = <512>;
+			partition = <&storage_mcu_partition>;
+			mount-point = "/mcu";
+			automount;
+		};
+	};
+};
+
+/*
+ * Core supply: VLXSMPS -> L2 2.2 uH -> VFBSMPS = VCAP, so the SMPS feeds VCORE
+ * directly (finding F5). This setting is write-once per power cycle; a value
+ * that does not match the hardware locks the part out until connect-under-reset.
+ */
+&pwr {
+	power-supply = "smps-direct";
+};
+
+&clk_hse {
+	clock-frequency = <DT_FREQ_M(16)>;	/* Y1 X322516MLB4SI crystal */
+	status = "okay";
+};
+
+&clk_hsi48 {
+	status = "okay";			/* USB */
+};
+
+&clk_lsi {
+	status = "okay";			/* no LSE on MCU6 (F6) */
+};
+
+/*
+ * 16 MHz / 8 = 2 MHz -> x260 = 520 MHz VCO; P = 1 -> 520 MHz SYSCLK.
+ * 550 MHz needs the CPU_FREQ_BOOST option byte, which is 0 from the factory.
+ */
+&pll {
+	div-m = <8>;
+	mul-n = <260>;
+	div-p = <1>;
+	div-q = <4>;	/* 130 MHz: SPI1/2/3 kernel clock */
+	div-r = <2>;
+	clocks = <&clk_hse>;
+	status = "okay";
+};
+
+&rcc {
+	clocks = <&pll>;
+	clock-frequency = <DT_FREQ_M(520)>;
+	d1cpre = <1>;
+	hpre = <2>;	/* 260 MHz AXI/AHB */
+	d1ppre = <2>;	/* 130 MHz APB3 */
+	d2ppre1 = <2>;	/* 130 MHz APB1 */
+	d2ppre2 = <2>;	/* 130 MHz APB2 */
+	d3ppre = <2>;	/* 130 MHz APB4 */
+};
+
+/* ~IO_RST: release the carrier's mux/expander from reset as soon as GPIO is up. */
+&gpioa {
+	io_rst_hog: io-rst-hog {
+		gpio-hog;
+		gpios = <15 GPIO_ACTIVE_LOW>;
+		output-low;	/* logical 0 = deasserted = pin high */
+		line-name = "IO_RST";
+	};
+
+	/*
+	 * ~SPICS1/~SPICS2 idle high. Neither the module nor Colibri 8 rev B has
+	 * pull-ups on these, nor on the TCA6424A CS_EN lines, so the carrier
+	 * flash (~CS = OR(CS_EN0, ~SPICS1, ~SPICS2)) is otherwise selected from
+	 * power-up and shares MISO with the on-module flash. Drivers may still
+	 * drive these pins as sub-address bits afterwards.
+	 */
+	spics1_hog: spics1-hog {
+		gpio-hog;
+		gpios = <4 GPIO_ACTIVE_LOW>;
+		output-low;	/* deasserted = pin high */
+		line-name = "SPICS1";
+	};
+
+	spics2_hog: spics2-hog {
+		gpio-hog;
+		gpios = <8 GPIO_ACTIVE_LOW>;
+		output-low;	/* deasserted = pin high */
+		line-name = "SPICS2";
+	};
+};
+
+/* I2C1: carrier bus (TCA9548A upstream). */
+&i2c1 {
+	pinctrl-0 = <&i2c1_scl_pb6 &i2c1_sda_pb7>;
+	pinctrl-names = "default";
+	clock-frequency = <I2C_BITRATE_FAST>;
+	status = "okay";
+};
+
+/* USART1: comm slot UART. */
+&usart1 {
+	pinctrl-0 = <&usart1_tx_pa9 &usart1_rx_pa10>;
+	pinctrl-names = "default";
+	current-speed = <115200>;
+	status = "okay";
+};
+
+/* USART2: debug console on the carrier's J2 header. */
+&usart2 {
+	pinctrl-0 = <&usart2_tx_pa2 &usart2_rx_pa3>;
+	pinctrl-names = "default";
+	current-speed = <921600>;
+	status = "okay";
+};
+
+/* SPI1: on-module W25Q128 (CS PB2) and the shared carrier SPI bus. */
+&spi1 {
+	pinctrl-0 = <&spi1_sck_pa5 &spi1_miso_pa6 &spi1_mosi_pa7>;
+	pinctrl-names = "default";
+	cs-gpios = <&gpiob 2 GPIO_ACTIVE_LOW>;
+	status = "okay";
+
+	w25q128_mcu: w25q128jv@0 {
+		compatible = "jedec,spi-nor";
+		reg = <0>;
+		spi-max-frequency = <20000000>;
+		size = <0x8000000>; /* 128 Mbit */
+		jedec-id = [ef 40 18];
+		reset-gpios = <&gpiob 0 GPIO_ACTIVE_LOW>;
+		wp-gpios = <&gpiob 1 GPIO_ACTIVE_LOW>;
+		status = "okay";
+
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			storage_mcu_partition: partition@0 {
+				label = "storage_mcu";
+				reg = <0x00000000 0x00FE0000>;
+			};
+
+			settings_mcu_partition: partition@fe0000 {
+				label = "settings_mcu";
+				reg = <0x00FE0000 0x00020000>;
+			};
+		};
+	};
+};
+
+/* OTG_HS with its embedded full-speed PHY on PA11/PA12, clocked from HSI48. */
+zephyr_udc0: &usbotg_hs {
+	pinctrl-0 = <&usb_otg_hs_dm_pa11 &usb_otg_hs_dp_pa12>;
+	pinctrl-names = "default";
+	status = "okay";
+
+	cdc_acm_uart0: cdc_acm_uart0 {
+		compatible = "zephyr,cdc-acm-uart";
+		status = "okay";
+	};
+};

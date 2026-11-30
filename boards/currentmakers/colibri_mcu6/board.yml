@@ -1,0 +1,6 @@
+board:
+  name: colibri_mcu6
+  full_name: Colibri MCU6
+  vendor: currentmakers
+  socs:
+    - name: stm32h735xx
