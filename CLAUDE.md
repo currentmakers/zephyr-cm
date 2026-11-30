@@ -16,6 +16,9 @@ the existing DTS files, which describe Colibri 8 **rev A**.
   Keep it building as the reference port, but don't add new features to it.
 - Target MCU modules: **MCU2 (STM32H562RGT6)**, **MCU6 (STM32H735RGV6)** and **MCU7 (RP2350A)**.
 - Target carrier: **Colibri 8 rev B**, which has 7 I/O slots and **1 dedicated Communications slot**.
+  **All software is developed and tested on rev B** until rev C boards exist. Rev C is a schematic only (branch `rev-c` in
+  `colibri_8`, see `specifications/hardware-reference.md` §3a). Its chip-select, watchdog-enable and slot-power changes
+  are not compatible with rev B, so keep rev C behaviour in a separate shield variant and never fold it into the rev B shield.
 - First comm module: **Colibri Comm Ethernet rev A (WIZnet W5500 over SPI)**.
 
 ## Layout
