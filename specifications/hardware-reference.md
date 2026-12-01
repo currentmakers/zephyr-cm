@@ -158,7 +158,7 @@ Zephyr index = `8*port + bit`.
 | USB | USB-C receptacle | USB_D± |
 | Slot I/O | 4 screw terminals per slot (a/b/c/d), with G, G0, +12 V, +5 V and 3.3 V on the slot connector | |
 
-## 3a. Colibri 8 rev C (schematic in progress, not fabricated)
+## 3a. Colibri 8 rev C (schematic and layout in progress, not fabricated)
 
 Source: the `colibri_8` working-tree schematic as of 2026-11-30 (uncommitted). Only the differences from rev B are
 listed. Full status and rationale are in carrier-rev-c-validation.md §4.
@@ -175,7 +175,7 @@ listed. Full status and rationale are in carrier-rev-c-validation.md §4.
 | Comm slot (W5500) select | `OR(CS_EN0, ~SPICS1, ~SPICS2)`, same as the flash (F1) | `OR(~SLOT_CS, ~SPICS1, ~SPICS2)`: AUX1 low + both SPICS low. Never coincides with the flash. |
 | Carrier EEPROM | none | M24M01 (U4) on the **root bus**, **0x52/0x53** |
 | Watchdog supply | AP7387-50 (5 V) from Vin | **MCP1792-3302H/DB** (3.3 V, 55 V in) from Vin. The WDI kick on AUX2 is now at matching levels. |
-| Bulk caps | 4× 220 µF / 100 V | 4× 910 µF / 63 V |
+| Bulk caps | 4× 220 µF / 100 V | 2× 910 µF / 63 V, EMHS630ARA911MMN0S (C21, C22), on footprint `cmlib:CP_Elec_19x22` |
 | WS2812 D32 DIN pull-up (R75) | 10 k | 2.2 k |
 | USB-C | USB_C_Receptacle_USB2.0 | JAE DX07S024WJ3R400 (J4), shield to GND, no VBUS connection |
 

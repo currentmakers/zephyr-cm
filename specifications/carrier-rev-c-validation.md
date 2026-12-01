@@ -93,7 +93,7 @@ item was checked in the exported netlist.
 | 2 | Separate the carrier flash and comm chip selects (F1) | **In schematic** | CS0 is now **AUX1 → `~SLOT_CS`** (native GPIO, R111 10 k pull-up), feeding U3 and the comm slot ~SPICS0. A 74LVC1G04 (U12) inverts ~SPICS2 into U3. Carrier flash = SLOT_CS low, SPICS1 low, **SPICS2 high**. W5500 = all three low. They can't both be selected. P2 soak still recommended once boards exist. |
 | 3 | Watchdog levels | **In schematic** | U10 STWD100 and R84/R93/R94 run from a 3.3 V LDO on Vin: **MCP1792-3302H/DB** (55 V, SOT-223). ~WD_ENABLE moved from AUX1 to **TCA6424A P20** (R84 pull-up, disabled by default). The kick stays on AUX2. |
 | 4 | Slot and comm power default-off | **In schematic** | PWR_X1–7: pull-downs (R62–R74). PWR_X0 (comm): R112 pull-down → Q26 (AO3400A) → Q25 (AO3401A) P-FET. **All active-high, all off by default.** RST_X1–7 pull-downs (R97–R103), so slots are held in reset. RST_X0 has no pull. |
-| 5 | Input 9–24 VAC, 63 V bulk caps, single diode | **In schematic** | 4× **910 µF / 63 V** (C21, C22, C42, C43). D1 remains the single series diode. See §4.1. |
+| 5 | Input 9–24 VAC, 63 V bulk caps, single diode | **In schematic and layout** | 2× **910 µF / 63 V** (C21, C22; EMHS630ARA911MMN0S, 19×22 mm). The 910 µF cans are 1 mm larger than the 18×22 footprint, so fitting four would have meant too many layout changes, and the parts are not cheap. D1 remains the single series diode. See §4.1. |
 | 6 | Stronger WS2812 data pull-up | **In schematic** (not scoped) | R75 = 2.2 k. C6 is still open until the scope arrives. |
 | 7 | Carrier flash /HOLD and /WP | **In schematic** | Tied directly to +3V3. Safe with QE = 1 on a 4-wire bus with no quad commands. |
 | 8 | SPI series termination and I2C pull-up values | Open | Without a scope: suggest 0402 0 Ω footprints on SCLK/MOSI/MISO near X0 and a DNP footprint next to each I2C pull-up. |
@@ -170,7 +170,7 @@ for the capacitance.
 |------|-----------------------------------------------|----------------------------------|--------------------|---------------------------|
 | 1× 820 µF | 20.4 VAC (22.4 VAC with −20 % C) | 16.3 V / 13 Vpp (11.9 V / 18 Vpp) | 2.3 W (1.9 W) | 4.0 W (3.2 W) |
 | 2× 820 µF | 15.7 VAC (17.0 VAC with −20 % C) | 22.7 V / 6 Vpp (21.3 V / 8 Vpp) | 4.2 W (3.5 W) | 7.4 W (6.1 W) |
-| **4× 820 µF (chosen candidate)** | **13.0 VAC (13.7 VAC with −20 % C)** | **25.0 V / 2.9 Vpp (24.5 V / 3.7 Vpp)** | **6.7 W (5.9 W)** | **11.9 W (10.4 W)** |
+| 4× 820 µF (earlier direction, dropped) | 13.0 VAC (13.7 VAC with −20 % C) | 25.0 V / 2.9 Vpp (24.5 V / 3.7 Vpp) | 6.7 W (5.9 W) | 11.9 W (10.4 W) |
 
 The total capacitor ripple current depends on the load, not on the capacitance: 1.5–1.8 A rms at full power between
 18 and 21.6 VAC. A single capacitor carries all of it, and at 50 Hz it needs a ratings-table check (the 50 Hz
@@ -179,11 +179,20 @@ multiplier is about 0.7–0.8 of the 120 Hz rating). With 2× 820 µF each part 
 **Decision input:** 2× 820 µF / 63 V meets the "full power from 18 VAC" target even at −20 % tolerance.
 1× 820 µF only supports 24 VAC ±10 % at full power, and puts the whole ripple current on one part.
 
-**Current direction: 4× 820 µF / 63 V.** Full power from about 14 VAC worst case. Per-part ripple current is about
-0.35–0.6 A, which is a non-issue. Below about 13 VAC the limit is the peak voltage and the diode/source impedance,
-not the capacitance, so publish the derating: about 6 W at 9 VAC and about 12 W at 12 VAC. New item for C1: measure
-the **inrush** current into 3.3 mF on hot-plug at 26.4 VAC, and check D1 (B560C) surge rating and F1 against
-repeated plug-ins. Check that the footprint fits in place of the 4× 220 µF / 100 V cans.
+**Decision (rev C layout, 2026-11-30): 2× 910 µF / 63 V** (C21, C22, EMHS630ARA911MMN0S, 19×22 mm). The 4-can bank
+was dropped: the 910 µF cans are 1 mm larger than the 18×22 footprint, fitting four would have meant too many layout
+changes, and the parts are not cheap. Simulated
+(15 W, 50 Hz, Vin floor 7 V; the −20 % figures are in brackets):
+
+| Bank | Full 15 W down to (nominal VAC, at −10 % line) | At 24 VAC −10 %: trough / ripple | Max power at 9 VAC | Max power at 12 VAC −10 % |
+|------|-----------------------------------------------|----------------------------------|--------------------|---------------------------|
+| **2× 910 µF** | **15.2 VAC (16.3 VAC)** | **23.2 V / 5.4 Vpp (22.0 V / 6.8 Vpp)** | **3.1 W (2.6 W)** | **8.0 W (6.7 W)** |
+
+This still meets the "full power from 18 VAC" target with margin. Ripple current is about 0.76 A rms per part at
+21.6 VAC and up to about 0.9 A rms at 18 VAC. **Check the EMHS ripple rating at 50 Hz**, using the frequency
+multiplier from the datasheet. Publish the derating: about 3 W at 9 VAC and about 8 W at 12 VAC (−10 %). New item
+for C1: measure the **inrush** current into 1.8 mF on hot-plug at 26.4 VAC, and check D1 (B560C) surge rating and F1
+against repeated plug-ins.
 
 The simulator is kept at `specifications/tools/halfwave.py` (run `python3 halfwave.py <watts> <vin_floor>`).
 

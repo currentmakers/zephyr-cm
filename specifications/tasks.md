@@ -15,14 +15,13 @@ MCU7, so it surfaces the MPU work early.
 
 - [ ] **T0.1 Decide D1–D3 and answer Q1–Q5** (see findings-and-decisions.md). *(hw)*
   Done when: the decisions are written into findings-and-decisions.md.
-- [~] **T0.2 Development workflow.** *(cm)* Make `colibri-zephyr/zephyr-cm` a symlink to this checkout, or document
-  `west build … -- -DZEPHYR_EXTRA_MODULES=…`, so local board edits are what gets built.
-  Done when: CLAUDE.md shows one command that builds the runtime against this working copy.
-  Interim (2026-11-29): `-DBOARD_ROOT=~/dev/currentmakers/zephyr-cm` works for boards that exist only here
-  (colibri_mcu6). It does not override boards or shields that also exist in the workspace clone.
+- [x] **T0.2 Development workflow.** *(cm)* Resolved 2026-12-01 by the workspace reorganization: the workspace
+  (`~/dev/currentmakers/colibri-zephyr`, manifest repo `colibri-manifest`) holds the only checkout of this
+  repository, so local board edits are what gets built, without `BOARD_ROOT`.
 - [ ] **T0.3 Baseline.** *(cm, rt)* Commit or park the current uncommitted MCU3/carrier tweaks (I2C fast mode,
-  8 MHz carrier flash, CS settle delay). Record a known-good build of `colibri_mcu3 + colibri_carrier`, with its
-  flash/RAM usage, as the reference.
+  8 MHz carrier flash, CS settle delay). The former second clone had different ones (I2C standard speed,
+  `i2c-mux-idle-disconnect`, carrier flash at 1 MHz), saved as `wip-workspace-clone-0355bb4.patch`. Decide between
+  them. Record a known-good build of `colibri_mcu3 + colibri_carrier`, with its flash/RAM usage, as the reference.
   Done when: a tagged commit exists and the reference footprint is in this file's appendix.
 - [ ] **T0.4 Repo hygiene.** *(cm)* Move the Streamline drafts out (or into a clearly separate `boards/currentmakers/streamline/`),
   stop tracking `.idea/` (it is gitignored but committed), and fix the `stm32c562xx` typo in the Streamline H562 `board.yml`.
