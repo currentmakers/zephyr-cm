@@ -216,8 +216,22 @@ MCU7, so it surfaces the MPU work early.
   (on) until the comm shield or the runtime drives them; the TCA6424A driver writes the output register before the
   direction, so configuring them active is glitch-free. A BUILD_ASSERT in the comm shield rejects `pwr0` under
   gpio-leds. Verified with CONFIG_LED=y over two MCU resets: DHCP + ping 1.1.1.1 each time. Still open: a safe
-  power-cycle sequence if a slot ever must be switched off (lines into the module low or disconnected first: ~RST,
-  I2C ch0, INT pull-up), and the runtime's `slot_set_power_state()` can still switch slot 0 off at run time.
+  power-cycle sequence for I/O slots 1-7 (below), and the runtime's `slot_set_power_state()` can still switch slot 0
+  off at run time.
+  **Rev C hardware for safe slot power cycling (2026-12-02, carrier schematic in progress):** I/O slot (ch1-7) I2C
+  pull-ups moved to the switched slot rails; 10 k bleeder per switched I/O slot rail. Firmware rules for an I/O slot
+  power cycle: (1) stop SPI traffic to the slot and put SCLK/MOSI in high-Z or low, ~RST low; (2) power off; (3) **stay off for the bleeder time**: t = 10 kΩ × C_rail × ln(3.3 / V_end),
+  about 3.5 τ to 0.1 V, depending on the module's capacitance (10 µF → 0.35 s, 47 µF → 1.6 s); if the 5 V slot rail gets a bleeder too, use ln(5 / V_end);
+  (4) power on with ~RST low, wait for the rail to settle, release ~RST.
+  **Decision (2026-12-02): slot 0 (comm) is never power-cycled.** It powers up with the carrier and stays on; comm
+  module problems are dealt with without switching its power (reset, re-init). Reason: ch0 also carries the TCA6424A
+  (U7, which owns P00) and the HDC2010 (U6), so ch0 pull-ups must stay on +3V3, and those would back-feed a
+  switched-off comm rail. **Rev C: no comm power switch at all**: X8 3.3 V hard-wired to +3V3, the MOSFETs and
+  R126/R127 go, ch0 keeps R58/R59 on +3V3, P00 controls nothing. Firmware: on rev B nothing switches P00 off, and
+  colibri-runtime's `slot_set_power_state()` must refuse slot 0 (not changed yet). The future rev C shield variant
+  has no comm power line: `colibri_comm_ethernet.c` must then skip the power-up step (pwr0 absent or not a power
+  enable), and the runtime's slot-indexed `pwr_pins[]` needs a placeholder or its own handling for slot 0. The power-cycle rules above apply
+  to slots 1-7 only.
   Original scope: *(cm)* The W5500 must be powered (P00) and released from reset (P10)
   **before** the `eth_w5500` driver initialises. Either control it with init priorities after TCA6424A, or use a regulator node
   (`regulator-fixed` on TCA idx 0) referenced by the W5500.

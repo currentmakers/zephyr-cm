@@ -168,12 +168,14 @@ listed. Full status and rationale are in carrier-rev-c-validation.md §4.
 | AUX1 (connector pin 47) | ~WD_ENABLE | **`~SLOT_CS` = CS0**: input to the carrier-flash OR gate U3 and comm slot ~SPICS0 (X8.20). 10 k pull-up (R111). |
 | TCA6424A P20 (idx 16) | CS_EN0 | **~WD_ENABLE** (STWD100 ~EN, R84 pull-up, so disabled by default) |
 | TCA6424A P21–P27 | CS_EN1–7, floating | CS_EN1–7 with 10 k pull-ups (R104–R110) |
-| TCA6424A P00 (comm power) | pull-up, Q27 → Q25, default **on** | R112 pull-down, Q26 (N) → Q25 (P), active-high, default **off** |
+| TCA6424A P00 (comm power) | pull-up, Q27 → Q25, default **on** | **No comm power switch** (decided 2026-12-02): the comm slot X8 3.3 V is hard-wired to +3V3, the MOSFETs go, and P00 no longer controls anything. |
 | TCA6424A P01–P07 (slot power) | pull-ups, default on | pull-downs, active-high, default **off** |
 | TCA6424A P11–P17 (slot ~RESET) | floating | pull-downs, so slots are held in reset |
 | Carrier flash ~CS | `OR(CS_EN0, ~SPICS1, ~SPICS2)` | `OR(~SLOT_CS, ~SPICS1, NOT ~SPICS2)`: selected by AUX1 low + SPICS1 low + **SPICS2 high**. R95 pull-up on U5 /CS. /WP and /HOLD tied to 3V3. |
 | Comm slot (W5500) select | `OR(CS_EN0, ~SPICS1, ~SPICS2)`, same as the flash (F1) | `OR(~SLOT_CS, ~SPICS1, ~SPICS2)`: AUX1 low + both SPICS low. Never coincides with the flash. |
 | Carrier EEPROM | none | M24M01 (U4) on the **root bus**, **0x52/0x53** |
+| Slot I2C pull-ups (2026-12-02) | 3k9 to +3V3 | ch1–7: 3k9 to each slot's switched 3.3 V, so they vanish with slot power. ch0 (also TCA6424A U7 and HDC2010 U6): on +3V3 (R58/R59), which is also the comm slot's supply; R126/R127 go with the switched POWER_3V3. |
+| Slot rail bleeder (planned 2026-12-02) | none | 10 k from each switched I/O slot rail (X1–X7) to GND (0.33 mA); none on the comm slot. Sets a minimum slot **power-off time**: t = 10 kΩ × C_rail × ln(3.3 V / V_end); about 3.5 τ to reach 0.1 V. Example: 20 µF → τ = 0.2 s, off for at least 0.7 s. |
 | Watchdog supply | AP7387-50 (5 V) from Vin | **MCP1792-3302H/DB** (3.3 V, 55 V in) from Vin. The WDI kick on AUX2 is now at matching levels. |
 | Bulk caps | 4× 220 µF / 100 V | 2× 910 µF / 63 V, EMHS630ARA911MMN0S (C21, C22), on footprint `cmlib:CP_Elec_19x22` |
 | WS2812 D32 DIN pull-up (R75) | 10 k | 2.2 k |
