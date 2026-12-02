@@ -1,0 +1,36 @@
+/*
+ * Copyright (c) 2026 CurrentMakers
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Colibri Comm Ethernet rev A (WIZnet W5500) in the comm slot X8 of a
+ * Colibri 8 rev B carrier. Stack it after the carrier shield(s):
+ *
+ *   --shield "colibri_carrier colibri_carrier_noflash colibri_comm_ethernet"
+ *
+ * Rev B only works without the carrier flash (U5 removed, finding F1): both
+ * decode OR(CS_EN0, ~SPICS1, ~SPICS2). colibri_comm_ethernet.c holds ~SPICS1
+ * and ~SPICS2 low, so CS_EN0 (spi1 cs-gpios index 1, TCA6424A P20) alone
+ * selects the W5500.
+ *
+ * Wiring (hardware-reference §3-4):
+ *   ~INT  comm slot pin 48 = AUX3 = mcu_connector index 3
+ *   ~RST  comm slot pin 36 = TCA6424A P10 (idx 8)
+ *   power POWER_3V3 switched by TCA6424A P00 (idx 0), see colibri_comm_ethernet.c
+ *   EEPROM M24M01 @0x50 on ch0 = eeprom0 of the carrier shield
+ */
+
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+&spi1 {
+	w5500: w5500@1 {
+		compatible = "wiznet,w5500";
+		reg = <1>;
+		spi-max-frequency = <8000000>;	/* bring-up value; raise once proven */
+		int-gpios = <&mcu_connector 3 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		reset-gpios = <&tca6424 8 GPIO_ACTIVE_LOW>;
+		/* Until the MAC is read from the module EEPROM (T4.4). */
+		zephyr,random-mac-address;
+		status = "okay";
+	};
+};

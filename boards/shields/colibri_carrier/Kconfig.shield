@@ -1,2 +1,5 @@
 config SHIELD_COLIBRI_CARRIER
     def_bool $(shields_list_contains,colibri_carrier)
+
+config SHIELD_COLIBRI_CARRIER_NOFLASH
+    def_bool $(shields_list_contains,colibri_carrier_noflash)

@@ -1,0 +1,5 @@
+# Copyright (c) 2026 CurrentMakers
+# SPDX-License-Identifier: Apache-2.0
+
+config SHIELD_COLIBRI_COMM_ETHERNET
+	def_bool $(shields_list_contains,colibri_comm_ethernet)

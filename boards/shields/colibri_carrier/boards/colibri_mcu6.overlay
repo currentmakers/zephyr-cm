@@ -1,0 +1,39 @@
+/*
+ * Copyright (c) 2026 CurrentMakers
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * colibri_carrier on colibri_mcu6 (STM32H735): SoC glue for LED_STATUS.
+ * LED_STATUS = PB5, TIM3_CH2 AF2 (hardware-reference §1), as on MCU3.
+ *
+ * On H7 the DMA request is routed through DMAMUX1, whose cells are
+ * <channel request config> instead of the F4's <stream channel config features>.
+ * DMAMUX1 channel 2 is DMA1 stream 2. Request 27 = TIM3_UP (RM0468 table 121).
+ */
+
+#include <zephyr/dt-bindings/dma/stm32_dma.h>
+
+&timers3 {
+	status = "okay";
+
+	pwm3: pwm {
+		status = "okay";
+		pinctrl-0 = <&tim3_ch2_pb5>;
+		pinctrl-names = "default";
+	};
+};
+
+&dma1 {
+	status = "okay";
+};
+
+&dmamux1 {
+	status = "okay";
+};
+
+&led_strip {
+	dmas = <&dmamux1 2 27 (STM32_DMA_MEMORY_TO_PERIPH |
+			       STM32_DMA_MEM_INC |
+			       STM32_DMA_PERIPH_NO_INC |
+			       STM32_DMA_PRIORITY_HIGH)>;
+};

@@ -44,8 +44,8 @@
 	mcu_connector: mcu-slot-connector {
 		compatible = "gpio-nexus";
 		#gpio-cells = <2>;
-		gpio-map-mask = <0xffffffff 0xffffffff>;
-		gpio-map-pass-thru = <0 0>;
+		gpio-map-mask = <0xffffffff 0x0>;	/* match the index only */
+		gpio-map-pass-thru = <0 0xffffffff>;	/* flags from the user */
 		gpio-map = <1 0 &gpiob 8 0>,  /* AUX1 */
 				   <2 0 &gpiob 10 0>, /* AUX2 */
 				   <3 0 &gpiob 12 0>, /* AUX3 */

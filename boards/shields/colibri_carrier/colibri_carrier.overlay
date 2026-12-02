@@ -9,11 +9,21 @@
 		storage-carrier-partition = &storage_carrier_partition;
 	};
 
-	/* Power and Reset control for slots */
+	/*
+	 * Slot power enables, child index = slot (0 = comm slot X8).
+	 *
+	 * Not "gpio-leds": with CONFIG_LED that driver drives every child to its
+	 * inactive level at boot, i.e. switches all slots off while the carrier
+	 * stays powered. On rev B the enables have pull-ups (slots on from power-up),
+	 * and switching a slot off and on again with the carrier powered left the
+	 * W5500 on Comm Ethernet stuck until a full power-off (task T4.3), probably
+	 * because the module rail is back-powered through its I/O lines while off.
+	 * No driver binds "colibri,slot-control": the pins stay as the hardware
+	 * leaves them until the comm shield or the application drives them.
+	 */
 	slot_ctrl_pwr: slot-ctrl-pwr {
-		compatible = "gpio-leds";
+		compatible = "colibri,slot-control";
 
-		/* Each pin must be a child node for this compatible */
 		pwr0: pwr_0 {gpios = <&tca6424 0 GPIO_ACTIVE_HIGH>;};
 		pwr1: pwr_1 {gpios = <&tca6424 1 GPIO_ACTIVE_HIGH>;};
 		pwr2: pwr_2 {gpios = <&tca6424 2 GPIO_ACTIVE_HIGH>;};

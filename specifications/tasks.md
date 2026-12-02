@@ -140,16 +140,91 @@ MCU7, so it surfaces the MPU work early.
 
 - [!] **T4.1 Resolve F1 (chip-select conflict).** *(hw)* Blocked on D1. With option A: rework the rev A boards (bodge) and
   plan Ethernet module rev B.
-- [ ] **T4.2 Comm shield `colibri_comm_ethernet`.** *(cm)* Stacks on `colibri_8`. Contents: a `wiznet,w5500` node on
+- Interim for F1 (2026-12-02): the bench rev B carrier has U5 removed. The stackable shield
+  `colibri_carrier_noflash` deletes the carrier flash node and splits the module W25Q128 into 8 x 2 MiB partitions
+  (`/mcu` 0x000000, `/carrier` 0x200000, `settings_mcu` 0x400000, `settings_carrier` 0x600000, 4 spare). Verified on
+  MCU6: both LittleFS volumes mount, and a write/read on `/carrier` works.
+- [~] **T4.2 Comm shield `colibri_comm_ethernet`.** 2026-12-02: shield written (W5500 at spi1 CS index 1 = CS_EN0,
+  ~INT via `mcu_connector` 3, reset TCA idx 8, random MAC, 8 MHz). On MCU6 the W5500 initialises (RTR read back).
+  The carrier shield needs polled SPI (`CONFIG_SPI_STM32_INTERRUPT=n`): in interrupt mode, CS is released from the
+  ISR, which cannot do the TCA6424A I2C write, so CS_EN0 stayed asserted. `NET_INIT_PRIO` is raised to 93 (shield
+  Kconfig.defconfig) so the interface is set up after the driver (otherwise MAC 00:00:00:00:00:00).
+  2026-12-02, direct cable to the host (r8169, NetworkManager shared/dnsmasq): link negotiates either 100 Mbit/s or
+  10 Mbit/s "downshifted" from boot to boot. At 10 Mbit/s, host-to-device frames arrive (ARP learned), but none of the
+  device's frames reach the host, although the W5500 consumes them (S0 TX_RD = TX_WR). At 100 Mbit/s, one DISCOVER got
+  through (dnsmasq offered 10.42.0.97) and nothing was received. SPI write/read-back of 25,600 bytes was clean. Suspect
+  the module's analog front end, the cable or the crystal. **Open: hardware investigation.**
+  Same on the home router's switch (long cable): 100 Mbit/s, 0 bytes received in spite of LAN broadcasts, DISCOVERs
+  unanswered. Forced 10BASE-T half duplex (`w5500 phy 0`): RX works, TX still unanswered. The MCU clock matches the host
+  within ~70 ppm. An attempt to time the W5500 clock with its ARP timer was inconclusive: the timeout followed
+  RTR x RCR, not the documented RTR x (RCR + 1). Twice the USB CDC link stalled or dropped while the firmware stayed
+  healthy (once when the cable was plugged into the router); not yet explained.
+  Bare-metal tester (no Zephyr, no interrupts; used 2026-12-02, then deleted once Zephyr worked): VERSIONR 0x04 and 16 KiB SPI
+  pattern test clean. Its first version switched the comm slot off (P00) for 200 ms and on again with the carrier
+  powered. Afterwards the W5500 answered on SPI but its command engine (Sn_CR stuck at OPEN) and PHY (no link) were
+  dead, under Zephyr too, and stayed so through ~RST pulses and a 5 s P00 off. Suspected cause: the module 3.3 V rail
+  is back-powered through its I/O while P00 is off (ch0 I2C pull-ups into the module EEPROM, ~RST/CS_EN0 driven high),
+  so the W5500 never gets a clean power-on reset. To confirm: measure the module rail with P00 off; check whether a
+  full board power cycle restores the W5500. The tester no longer power-cycles the slot. Same risk in Zephyr: with
+  CONFIG_LED the gpio-leds turn P00 off at boot and colibri_comm_ethernet.c turns it on again.
+  2026-12-02, after a long full power-off: the W5500 recovered (link at 100 Mbit/s full duplex, OPEN on the first try),
+  which supports the back-powering explanation. The tester's SPI1 then hung on its first byte with per_ck (HSI) as the
+  SPI123SEL source, even after an RCC reset of SPI1, while pll1_q worked at once (cause not understood; the tester now
+  uses pll1_q like Zephyr). Result with the router switch, both at auto-negotiated 100FD and forced 10HD:
+  **RX works, TX never reaches the wire intact.** The tester received all 30 ARP requests for its test IP from the host
+  (via the router and WiFi) and answered each one, with SEND_OK from the W5500; not one reply, UDP beacon or
+  DHCPDISCOVER arrived. Link pulses do get through (auto-negotiation completes; 10HD link stable). Suspect the TX
+  analog path (TXP/TXN, termination, magnetics pinout/centre tap). (The tester answered ARP/ping for a fixed test IP and
+  sent a numbered UDP broadcast beacon.)
+  Direct cable to the host's r8169 (a different cable): at auto-negotiation the W5500 reports link 100FD, but the host
+  sees NO-CARRIER. Forced 10HD: the host gets carrier at 10 Mbit/s (link pulses arrive), the W5500 sends 298 frames,
+  and the host counts 0 packets and 0 CRC/frame errors, while the W5500 receives the host's frames. TX path per the
+  netlist: TXP/TXN, 3R3 (R2/R3), TD+/TD- J1.4/J1.5, 49R9 to VDDA (R6/R7), TCT J1.3 via 10R (R8) to VDDA, 22 nF (C18)
+  to GNDA; it matches the reference. Next: multimeter checks of J1 windings, VDDA/TCT/TD± DC levels and solder joints.
+  Design review against the working Streamline board (`sl_comm_spi_eth`, same W5500 circuit with discrete HX1188NLT):
+  PHY topology identical; JXD6-0001NL symbol and footprint checked against the Pulse datasheet (TD = P4/P5, CT P3 ->
+  jack 1/2; RD = P6/P7, CT P8 -> jack 3/6): correct. DRC and schematic parity clean. **Difference: GNDA and GNDD are
+  joined only inside the W5500** (AGND pins vs GND pin 29). Streamline joins them with R36 (0R, 1210). On Colibri, all
+  VDDA decoupling, the TX centre-tap cap C18, R1 (EXRES1, 12k4, which sets the TX current) and the J1 shield sit on a
+  GNDA that has no external path to the module ground; the VDDA (TX drive) current must return through the die.
+  Prime suspect for "RX works, TX does not". Bodge to try: link GNDA to GNDD next to U2 (C9.2 GNDA and C10.2 GNDD are
+  about 1 mm apart on B.Cu); fix in rev B with a 0R or direct tie. TX routing (about 27 mm, 0.2 mm, 3 vias per leg,
+  1.3 mm skew) is untidy but electrically short at 10/100 Mbit/s and cannot explain a total failure at 10 Mbit/s.
+  **Confirmed 2026-12-02:** with GNDA bridged to GNDD by hand on the bench module, direct to the host: forced 10HD
+  309/309 frames received, auto-negotiated 100FD 598/598, 0 CRC/frame errors, link stable (no drops in 60 s).
+  **Module rev B must tie GNDA to GNDD** (0R or direct, next to the W5500, as R36 on Streamline). Other rev A samples need
+  the same bodge. Bare metal on the home router (100FD): full DHCP (lease 192.168.100.10 from 192.168.100.1, 86400 s),
+  ping from the host over WiFi 100/100 (rtt 15-31 ms, avg 18 ms), 1400-byte pings 20/20, no link drops.
+  **Zephyr `samples/ethernet` on the bodged module, home router:** DHCP bound on the first attempt; host -> board ping
+  100/100 (avg 8 ms), 1400-byte 20/20; board -> router 10/10 (3 ms), -> 1.1.1.1 10/10 (5 ms); DNS resolves.
+  The random MAC gives a new lease on every boot. The earlier "USB CDC stalls" are explained: `net ping` prints
+  replies from the net RX thread through the shell; when `zshell.py` closes the port before the command finishes
+  (DTR drops, CONFIG_SHELL_BACKEND_SERIAL_CHECK_DTR=y), the shell's TX-done event never comes, the RX thread blocks
+  in the shell print and the whole network stops, permanently (reopening the port did not recover it). Bench
+  workaround: give zshell a long enough `T=` for commands that keep printing. To fix properly in the runtime: no
+  network-thread output through a blocking shell backend.
+  Original scope: **T4.2 Comm shield `colibri_comm_ethernet`.** *(cm)* Stacks on `colibri_8`. Contents: a `wiznet,w5500` node on
   `colibri_spi`, `int-gpios` = ~COMM_INT (AUX3), `reset-gpios` = TCA6424A idx 8 (P10), the CS per D1, a power-enable hook for
   TCA idx 0, the comm EEPROM `atmel,at24` on ch0 @0x50 (128 KiB, 16-bit address), and `spi-max-frequency` starting at 8 MHz and
   then raised. Depends on T3.1 and T4.1.
-- [ ] **T4.3 Comm slot power and reset ordering.** *(cm)* The W5500 must be powered (P00) and released from reset (P10)
+- [~] **T4.3 Comm slot power and reset ordering.** `colibri_comm_ethernet.c` powers the slot (P00) and drives
+  ~SPICS1/2 low at POST_KERNEL 91; `CONFIG_ETH_INIT_PRIORITY=92`. **No power toggling at boot (2026-12-02):** switching
+  P00 off and on with the carrier powered left the W5500 stuck until a full power-off (see T4.2; suspected
+  back-powering of the module rail through its I/O lines, not yet measured). With CONFIG_LED (as in the runtime) the
+  gpio-leds driver used to drive all slot power enables low at boot. `slot_ctrl_pwr` is now `colibri,slot-control`
+  (binding in `dts/bindings/gpio/`, no driver), same children and order, so P00-P07 keep their rev B pull-up default
+  (on) until the comm shield or the runtime drives them; the TCA6424A driver writes the output register before the
+  direction, so configuring them active is glitch-free. A BUILD_ASSERT in the comm shield rejects `pwr0` under
+  gpio-leds. Verified with CONFIG_LED=y over two MCU resets: DHCP + ping 1.1.1.1 each time. Still open: a safe
+  power-cycle sequence if a slot ever must be switched off (lines into the module low or disconnected first: ~RST,
+  I2C ch0, INT pull-up), and the runtime's `slot_set_power_state()` can still switch slot 0 off at run time.
+  Original scope: *(cm)* The W5500 must be powered (P00) and released from reset (P10)
   **before** the `eth_w5500` driver initialises. Either control it with init priorities after TCA6424A, or use a regulator node
   (`regulator-fixed` on TCA idx 0) referenced by the W5500.
 - [ ] **T4.4 MAC address.** *(cm, rt)* Read the MAC from the comm module EEPROM (vendor area, an agreed offset) and fall back
   to `zephyr,random-mac-address`. Add the offset to the EEPROM layout spec.
-- [ ] **T4.5 Ethernet sample** `samples/ethernet`: DHCPv4, ping, and TCP echo, plus throughput measured with `zperf`.
+- [~] **T4.5 Ethernet sample** `samples/ethernet` (exists: USB shell, net/fs/flash shells, DHCPv4 at boot; boot log
+  is held for 8 s and then printed on the USB shell, because J2 has no adapter): DHCPv4, ping, and TCP echo, plus throughput measured with `zperf`.
   *(cm)* Done when: DHCP succeeds and sustained zperf TCP reaches at least 1 Mbit/s on MCU2. Record the numbers for each MCU.
 - [ ] **T4.6 Comm module detection.** *(cm, rt)* At boot: power the comm slot, read the EEPROM model ID, and enable the
   matching driver. Devicetree is static, so either build per comm module with `--shield`, or keep all comm drivers with

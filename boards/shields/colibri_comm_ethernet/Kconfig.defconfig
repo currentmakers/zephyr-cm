@@ -1,0 +1,12 @@
+# Copyright (c) 2026 CurrentMakers
+# SPDX-License-Identifier: Apache-2.0
+
+if SHIELD_COLIBRI_COMM_ETHERNET
+
+# The net stack calls each interface's iface_init (link address, link status,
+# RX thread) at NET_INIT_PRIO, so it must run after the W5500 driver
+# (ETH_INIT_PRIORITY = 92, see colibri_comm_ethernet.conf). Default is 90.
+config NET_INIT_PRIO
+	default 93
+
+endif # SHIELD_COLIBRI_COMM_ETHERNET

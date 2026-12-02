@@ -1,0 +1,20 @@
+# Copyright (c) 2026 CurrentMakers
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  Per-slot control lines of a Colibri carrier (for example the slot power
+  enables on the TCA6424A). One child node per slot, in slot order; the child
+  index is the slot number.
+
+  No driver binds this compatible, so the lines keep their hardware default
+  (pull-up/pull-down, expander inputs after reset) until the application or a
+  shield configures them. Unlike "gpio-leds", nothing switches them at boot.
+
+compatible: "colibri,slot-control"
+
+child-binding:
+  description: The control line of one slot.
+  properties:
+    gpios:
+      type: phandle-array
+      required: true
