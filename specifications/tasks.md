@@ -242,8 +242,13 @@ ARMv8-M like MCU7, so it surfaces the ARMv8-M MPU work.
   Original scope: *(cm)* The W5500 must be powered (P00) and released from reset (P10)
   **before** the `eth_w5500` driver initialises. Either control it with init priorities after TCA6424A, or use a regulator node
   (`regulator-fixed` on TCA idx 0) referenced by the W5500.
-- [ ] **T4.4 MAC address.** *(cm, rt)* Read the MAC from the comm module EEPROM (vendor area, an agreed offset) and fall back
+- [~] **T4.4 MAC address.** *(cm, rt)* Read the MAC from the comm module EEPROM (vendor area, an agreed offset) and fall back
   to `zephyr,random-mac-address`. Add the offset to the EEPROM layout spec.
+  2026-12-03: the random address gave a new DHCP lease at every boot. Now `colibri_comm_ethernet.c` sets a stable,
+  locally administered address (`02:` + 5 bytes folded from the MCU's unique device ID, hwinfo) between the W5500
+  driver (ETH_INIT_PRIORITY 92) and the net stack (NET_INIT_PRIO 94), through the driver's `set_config`. Verified:
+  the same MAC and DHCP address across resets. Still open: the EEPROM offset (a colibri-sdk layout change, the
+  user's decision); the EEPROM MAC would then take precedence over the derived one.
 - [~] **T4.5 Ethernet sample** `samples/ethernet` (exists: USB shell, net/fs/flash shells, DHCPv4 at boot; boot log
   is held for 8 s and then printed on the USB shell, because J2 has no adapter): DHCPv4, ping, and TCP echo, plus throughput measured with `zperf`.
   *(cm)* Done when: DHCP succeeds and sustained zperf TCP reaches at least 1 Mbit/s on MCU2. Record the numbers for each MCU.

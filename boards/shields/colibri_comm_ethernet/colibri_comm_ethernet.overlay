@@ -29,7 +29,9 @@
 		spi-max-frequency = <8000000>;	/* bring-up value; raise once proven */
 		int-gpios = <&mcu_connector 3 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		reset-gpios = <&tca6424 8 GPIO_ACTIVE_LOW>;
-		/* Until the MAC is read from the module EEPROM (T4.4). */
+		/* Replaced at boot by a stable address from the MCU's unique ID
+		 * (colibri_comm_ethernet.c, T4.4).
+		 */
 		zephyr,random-mac-address;
 		status = "okay";
 	};

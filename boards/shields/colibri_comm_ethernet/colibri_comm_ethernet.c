@@ -23,6 +23,8 @@
 
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/gpio.h>
+#include <zephyr/drivers/hwinfo.h>
+#include <zephyr/net/ethernet.h>
 #include <zephyr/init.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
@@ -34,8 +36,8 @@ BUILD_ASSERT(CONFIG_ETH_INIT_PRIORITY > 91,
 	     "the W5500 must initialise after the comm slot is powered");
 #endif
 #ifdef CONFIG_NET_INIT_PRIO
-BUILD_ASSERT(CONFIG_NET_INIT_PRIO > CONFIG_ETH_INIT_PRIORITY,
-	     "the net stack must set up the interface after the W5500 driver");
+BUILD_ASSERT(CONFIG_NET_INIT_PRIO > 93 && 93 > CONFIG_ETH_INIT_PRIORITY,
+	     "the MAC is set after the W5500 driver and before the net stack");
 #endif
 BUILD_ASSERT(!DT_NODE_HAS_COMPAT(DT_PARENT(DT_NODELABEL(pwr0)), gpio_leds),
 	     "the gpio-leds driver would switch the comm slot off at boot (T4.3)");
@@ -73,3 +75,44 @@ static int comm_ethernet_power_up(void)
 }
 
 SYS_INIT(comm_ethernet_power_up, POST_KERNEL, 91);
+
+/*
+ * A stable MAC address (task T4.4), until one is read from the comm module
+ * EEPROM (its offset in the EEPROM layout is not decided yet): locally
+ * administered and unicast (02:xx:xx:xx:xx:xx), the other 5 bytes folded
+ * from the MCU's unique device ID, so the same MCU module always has the same
+ * address and keeps its DHCP lease across resets. Set after the W5500 driver
+ * (ETH_INIT_PRIORITY) and before the net stack takes the address for the
+ * interface (NET_INIT_PRIO). Without a device ID the DT's random address stays.
+ */
+static int comm_ethernet_mac(void)
+{
+	const struct device *eth = DEVICE_DT_GET_ONE(wiznet_w5500);
+	const struct ethernet_api *api = eth->api;
+	uint8_t id[16];
+	ssize_t n = hwinfo_get_device_id(id, sizeof(id));
+
+	if (!device_is_ready(eth) || api->set_config == NULL || n <= 0) {
+		printk("Comm Ethernet: no device ID, keeping a random MAC address\n");
+		return 0;
+	}
+
+	struct ethernet_config cfg = {0};
+	uint8_t *mac = cfg.mac_address.addr;
+
+	mac[0] = 0x02;
+	for (ssize_t i = 0; i < n; i++) {
+		mac[1 + i % 5] ^= id[i];
+	}
+	int ret = api->set_config(eth, ETHERNET_CONFIG_TYPE_MAC_ADDRESS, &cfg);
+
+	if (ret < 0) {
+		printk("Comm Ethernet: cannot set the MAC address: %d\n", ret);
+		return 0;
+	}
+	printk("Comm Ethernet: MAC %02x:%02x:%02x:%02x:%02x:%02x\n", mac[0], mac[1], mac[2],
+	       mac[3], mac[4], mac[5]);
+	return 0;
+}
+
+SYS_INIT(comm_ethernet_mac, POST_KERNEL, 93);
