@@ -11,7 +11,7 @@ planned rev C fix gets prototyped on a bodged rev B first.
 ### Hardware
 - **Two rev B carriers**: one stays stock as the reference, and one is the "golden bodge" board that collects all
   rework (§1).
-- MCU3 for the early tests, because it already runs Zephyr. MCU2, MCU6 and MCU7 as they come up.
+- MCU6, which runs Zephyr on rev B. MCU2 and MCU7 as they come up.
 - Ethernet module rev A, and at least 3 populated I/O modules with programmed EEPROMs (AIV, DIO1, SSR …). The
   remaining slots stay empty or get dummy loads.
 - Instruments: a 4-channel scope (≥100 MHz, with a 1 GHz-class probe for the SPI edges), a bench PSU up to 50 V, a
@@ -34,8 +34,8 @@ CONFIG_SPI_SHELL=y          # if available in v4.4, for raw W5500 register reads
 ```
 
 Add a few custom shell commands where upstream has none: an LED-strip pattern, a "power all slots on/off at once"
-command, and a "flash pattern fill + CRC" soak command. Build it for `colibri_mcu3` on the current shield, adapted
-for rev B (TCA index 0 = comm, 9 LEDs). Carrier validation then doesn't wait for the MCU2 port.
+command, and a "flash pattern fill + CRC" soak command. Build it for `colibri_mcu6` on the current shield, adapted
+for rev B (TCA index 0 = comm, 9 LEDs).
 
 ### Quick check before anything else
 - **V0. Does the carrier flash respond on rev B with today's firmware?** It shouldn't. Rev B selects the flash only
@@ -79,7 +79,7 @@ for rev B (TCA index 0 = comm, 9 LEDs). Carrier validation then doesn't wait for
 | **S2** | **I2C margins at 400 kHz** (the uncommitted change moved to fast mode) | Measure rise times on the root bus and on each mux channel with modules fitted. The pull-ups are 3k9 on the carrier, in parallel with each module's own pull-ups. | tr ≤ 300 ns and VOL within spec. **Decides the rev C pull-up values.** If 400 kHz fails, keep 100 kHz. |
 | S3 | 3.3 V budget | Measure the 3V3 rail (TPS563201) at worst case: MCU6 at 550 MHz, all slots, comm module, USB | ≥30 % headroom. |
 | S4 | Thermal | 1 h at worst case, IR camera on U9, U8, U11, U2 (the LDO dropping 36–50 V down to 5 V) and Q25 | All parts within their ratings at maximum ambient. **Check U2 dissipation at 50 V input.** |
-| S5 | Each MCU module in the carrier | Run the bench image on MCU2, MCU6 and MCU7 as each port comes up. On MCU7, check BOOT0/SW3 (inverted to BOOTSEL). | Same results as MCU3. |
+| S5 | Each MCU module in the carrier | Run the bench image on MCU2, MCU6 and MCU7 as each port comes up. On MCU7, check BOOT0/SW3 (inverted to BOOTSEL). | Same results as MCU6. |
 | S6 | Full system soak | The runtime with all slots, Ethernet and LEDs for ≥72 h, with periodic slot power cycles and comm resets | No lockups. The external watchdog stays enabled with no trips. Flash and EEPROM CRCs are intact. |
 
 ## 4. Rev C change list
@@ -216,7 +216,7 @@ so strobe ~SPICS1 around each raw `spi transceive`.
 
 ## 5. Order of work
 
-1. **V0** plus the bench firmware on MCU3 (rev B overlay variant).
+1. **V0** plus the bench firmware on MCU6 (rev B overlay variant).
 2. The non-invasive measurements on the stock board: **C1, C2, C4, C6, S1, S2**. These give the biggest rev C answers for the least effort.
 3. **P2-alt** on a second board, so Ethernet software (T4.x) is unblocked immediately.
 4. The golden-board bodges **P1, P2, P3, P5, P6**, each re-tested on its own.

@@ -3,15 +3,15 @@
 Extracted from the KiCad netlists on 2026-11-29. The connector pin numbers are M.2 Key E edge pins. Colibri uses
 the M.2 Key E edge but **not** the M.2 signal assignment, so never plug a Colibri module into other M.2 hardware.
 
-Sources: `colibri_mcu2` (rev C), `colibri_mcu3` (rev C), `colibri_mcu6` (rev A), `colibri_mcu7` (rev A),
+Sources: `colibri_mcu2` (rev C), `colibri_mcu6` (rev A), `colibri_mcu7` (rev A),
 `colibri_8` @ `78a1a61` (rev B), `colibri_comm_ethernet` (rev A).
 
 ## 1. MCU module connector
 
-**MCU2, MCU3 and MCU6 use identical STM32 port pins** (the same LQFP-64/VFQFPN-68 pin function). An STM32 port
+**MCU2 and MCU6 use identical STM32 port pins** (the same LQFP-64/VFQFPN-68 pin function). An STM32 port
 therefore only changes the SoC, the clocks, the DMA and the USB peripheral, never the pin map.
 
-| Pin | Signal | STM32 modules (MCU2/3/6) | MCU7 (RP2350A) | Colibri 8 rev B usage |
+| Pin | Signal | STM32 modules (MCU2/6) | MCU7 (RP2350A) | Colibri 8 rev B usage |
 |----:|--------|--------------------------|----------------|-----------------------|
 | 3 | USB_D+ | PA12 (USB FS) | USB_DP (via series R) | USB-C (J1/J4) through TPD4EUSB30 ESD |
 | 5 | USB_D− | PA11 | USB_DM | USB-C |
@@ -51,15 +51,15 @@ the native function for that pin (SPI1, I2C0, UART0, UART1), so no PIO is needed
 
 ## 2. On-module resources (not on the connector)
 
-### STM32 modules (MCU2, MCU3, MCU6)
+### STM32 modules (MCU2, MCU6)
 
 | Resource | Pin(s) | Notes |
 |----------|--------|-------|
-| W25Q128JVSIQ 16 MB NOR | SPI1 (shared with carrier bus), ~CS = **PB2**, ~HOLD/~RESET = **PB0**, ~WP = **PB1** | The MCU's local storage, `/mcu` LittleFS in the MCU3 DTS. |
-| Dual LED (red/green) | **PB13**, **PB14**, active high | In the MCU3 DTS: green = PB14, red = PB13. |
+| W25Q128JVSIQ 16 MB NOR | SPI1 (shared with carrier bus), ~CS = **PB2**, ~HOLD/~RESET = **PB0**, ~WP = **PB1** | The MCU's local storage, `/mcu` LittleFS. |
+| Dual LED (red/green) | **PB13**, **PB14**, active high | Green = PB14, red = PB13 (confirmed on MCU6). |
 | HSE | PH0/PH1, **16 MHz** | |
-| LSE 32.768 kHz | PC14/PC15 | **MCU2 and MCU3 only. MCU6 has no LSE**, so its RTC must run from LSI. |
-| Free pins | PA0, PA1, PC0–PC3, PC8, PC10–PC12, PC13, PD2, PB4, PB9, PB11 (F405) | Not used on the board. |
+| LSE 32.768 kHz | PC14/PC15 | **MCU2 only. MCU6 has no LSE**, so its RTC must run from LSI. |
+| Free pins | MCU2: PA0, PA1, PB4, PC0–PC3, PC8, PC10–PC12, PC13, PD2. MCU6: PA0, PA1, PB4, PB9, PC0, PC1, PC10–PC12, PC14, PC15, PD2 | Not used on the board (netlists, 2026-12-03). |
 
 ### MCU6 specific (STM32H735RGV6)
 

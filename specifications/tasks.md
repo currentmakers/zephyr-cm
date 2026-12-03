@@ -6,8 +6,8 @@ Repo tags: *(cm)* = this repo, *(rt)* = colibri-runtime, *(ws)* = zephyr-ws2812b
 
 Suggested order: Phase 0 → Phase 1 → MCU2 (Phase 2a) → carrier rev B (Phase 3) → Ethernet (Phase 4) →
 MCU6 and MCU7 (Phases 2b and 2c) in parallel → runtime (Phase 5) → CI and updates (Phase 6).
-MCU2 goes first because it is pin-compatible with MCU3, so only the SoC changes, and because it is ARMv8-M like
-MCU7, so it surfaces the MPU work early.
+MCU6 is the bench board and the reference. MCU2 shares MCU6's STM32 pin map, so only the SoC changes, and it is
+ARMv8-M like MCU7, so it surfaces the ARMv8-M MPU work.
 
 ---
 
@@ -19,9 +19,8 @@ MCU7, so it surfaces the MPU work early.
   (`~/dev/currentmakers/colibri-zephyr`, manifest repo `colibri-manifest`) holds the only checkout of this
   repository, so local board edits are what gets built, without `BOARD_ROOT`.
 - [~] **T0.3 Baseline.** *(cm, rt)* 2026-12-03: the tweaks of this working tree (I2C fast mode, 8 MHz carrier flash,
-  CS settle delay) are committed (`e9ac521`); the former second clone's (I2C standard speed,
-  `i2c-mux-idle-disconnect`, carrier flash at 1 MHz) stay in `wip-workspace-clone-0355bb4.patch` for reference.
-  **The reference is MCU6 + Colibri 8 rev B** (MCU3 is given up). Record a known-good build of colibri-runtime on
+  CS settle delay) are committed (`e9ac521`).
+  **The reference is MCU6 + Colibri 8 rev B.** Record a known-good build of colibri-runtime on
   `colibri_mcu6` with the rev B carrier shield, with its flash/RAM usage, as the reference.
   Done when: a tagged commit exists and the reference footprint is in this file's appendix.
 - [ ] **T0.4 Repo hygiene.** *(cm)* Move the Streamline drafts out (or into a clearly separate `boards/currentmakers/streamline/`),
@@ -39,10 +38,10 @@ MCU7, so it surfaces the MPU work early.
   - A `gpio-nexus` `colibri_connector` with fixed indices: AUX1–4, ~IO_RESET, ~SPICS1, ~SPICS2,
     SLOT_AVAIL0–4, ~COMM_INT alias.
   - Aliases: `led0`/`led1` (dual LED), `storage-mcu-partition`.
-  Done when: the document and binding are merged, and MCU3 is converted to it with an identical binary
+  Done when: the document and binding are merged, and MCU6 is converted to it with an identical binary
   (or with only an explained diff).
-- [ ] **T1.2 Replace `board.c` IO_RST code with a `gpio-hog`** on ~IO_RESET (output-high). *(cm)*
-  Done when: MCU3 boots, and the TCA9548A and TCA6424A probe without `board.c`.
+- [ ] **T1.2 ~IO_RESET as a `gpio-hog`** (output-high) on every board, with no board code. *(cm)*
+  Done when: MCU6 boots, and the TCA9548A and TCA6424A probe without board code.
 - [ ] **T1.3 Make the shield SoC-agnostic.** *(cm)* Remove every `&gpioX`, `&pwmN`, `&dmaN` and STM32 binding include
   from shield overlays. Put SoC-specific glue in `boards/shields/<shield>/boards/<board>.overlay`.
   Done when: `grep -E '&(gpio[a-k]|dma|pwm[0-9])' boards/shields` returns nothing outside `boards/` subfolders.
@@ -83,7 +82,7 @@ MCU7, so it surfaces the MPU work early.
   - [x] Direct SMPS supply. PWR_CR3 = 0x00010044 (SMPSEN = 1, LDOEN = 0) after boot.
   - [x] 520 MHz from HSE 16 MHz via PLL1, VOS0 ready. No faults.
   - [x] PB14 toggles at 1 Hz, seen in GPIOB ODR over SWD. Colour still to be confirmed by eye.
-  - [x] PB14 confirmed **green** by eye (so PB13 = red, as on MCU3).
+  - [x] PB14 confirmed **green** by eye (so PB13 = red).
   - [x] USB CDC-ACM (device_next) enumerates on OTG_HS + the embedded FS PHY (HSI48). The shell runs over it.
   - [x] W25Q128 on module: JEDEC EF 40 18, read/erase/write/read OK.
   - [x] Carrier I2C: TCA9548A, TCA6424A, HDC2010 answer. Carrier flash JEDEC/QE OK (see the validation results log).
@@ -141,7 +140,7 @@ MCU7, so it surfaces the MPU work early.
 
 - [ ] **T3.9 Rev B validation for rev C.** *(hw, cm)* Carry out [carrier-rev-c-validation.md](carrier-rev-c-validation.md):
   the bench firmware (`samples/carrier_bench`), V0, C1–C10, P1–P6 and S1–S6. Depends on T0.3. The bench firmware can run
-  on MCU3 before T1.x is finished.
+  on MCU6 before T1.x is finished.
   Done when: the rev C change list in that document is final and each item has a recorded result.
 
 ## Phase 4: Communications slot and Ethernet
@@ -257,17 +256,23 @@ MCU7, so it surfaces the MPU work early.
 
 ## Phase 5: colibri-runtime on the new MCUs *(rt)*
 
-- [ ] **T5.1 Per-board overlays in the runtime** (`boards/colibri_mcu{2,6,7}.overlay`). Move the MCU3-specific `sram0` resize
-  and `slot_code_arena` address out of `app.overlay`.
-- [ ] **T5.2 Port the code arena to ARMv8-M** (H562, RP2350): base/limit MPU regions and MAIR attributes, with XN cleared
-  only on the arena (G1).
-- [ ] **T5.3 Code arena on Cortex-M7** (H735): place it in ITCM or AXI SRAM, clean the D-cache and invalidate the I-cache after
-  loading, and adjust the MPU (G1).
+- [~] **T5.1 Per-board overlays in the runtime** (`boards/colibri_mcu{2,6,7}.overlay`). 2026-12-03: the old `app.overlay` (which
+  had also been applied to MCU6, putting the kernel RAM and the arena in DTCM) is gone, and
+  `boards/colibri_mcu6.overlay`/`.conf` exist. MCU2 and MCU7 to come.
+- [ ] **T5.2 Code arena on ARMv8-M** (H562, RP2350): the MCU6 layout (arena above the kernel SRAM, outside every static
+  MPU region, G1) in each board overlay; verify on hardware that a slot driver runs there.
+- [~] **T5.3 Code arena on Cortex-M7** (H735): place it in ITCM or AXI SRAM, clean the D-cache and invalidate the I-cache after
+  loading, and adjust the MPU (G1). 2026-12-03: colibri-runtime links on MCU6. The arena is the top 64 KB of AXI SRAM
+  (0x24040000), and the kernel keeps 256 KB, so the SoC's execute-never SRAM region (power-of-two sized) ends below the
+  arena. The arena is covered by no static region and is executable through the background map (PRIVDEFENA). The SoC
+  keeps its own `mpu_config`, and build asserts check the layout. The loader flushes the D-cache over the window and
+  invalidates the I-cache. Modbus is off (T5.6). Not yet run on hardware: needs
+  a slot driver loaded and called (T5.4).
 - [ ] **T5.4 Slot driver ABI check on M7 and M33** with at least `io_aiv`, `io_dio1` and `io_ssr` (G2).
 - [ ] **T5.5 USB device_next migration**: CDC-ACM console/MCUmgr on all boards (G3).
 - [ ] **T5.6 Modbus/RS-485 for rev B**: remove the PB12/PB15 usage and route Modbus through the comm module abstraction (T4.6/T4.7).
 - [ ] **T5.7 MCUmgr over UDP** (SMP UDP transport) once Ethernet works.
-- [ ] **T5.8 Footprint report.** Flash/RAM per board compared with the T0.3 baseline. Confirm the headroom goal behind dropping MCU3.
+- [ ] **T5.8 Footprint report.** Flash/RAM per board compared with the T0.3 baseline. Every target must leave room for Hakkas and Lua (at least 512 KB SRAM per module).
 
 ## Phase 6: Quality, CI and delivery
 
@@ -280,7 +285,6 @@ MCU7, so it surfaces the MPU work early.
 - [ ] **T6.4 MCUboot** (not for the first release, Q5; revisit on rev C, where an update is first written to external
   flash): partition layouts per board (H562/H735: internal 1 MB with the secondary slot in external
   flash; RP2350: everything in QSPI), image signing, and updates over USB and Ethernet.
-- [ ] **T6.5 Decide the fate of MCU3**: keep building it in CI as legacy, or remove it once MCU2 is at feature parity.
 
 ---
 
@@ -288,4 +292,4 @@ MCU7, so it surfaces the MPU work early.
 
 | Build | Flash | RAM | Notes |
 |-------|-------|-----|-------|
-| colibri_mcu3 + colibri_carrier, runtime @ T0.3 | — | — | fill in |
+| colibri_mcu6 + colibri_carrier + colibri_carrier_noflash, runtime @ T0.3 | — | — | fill in |

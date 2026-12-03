@@ -30,7 +30,7 @@
 	leds {
 		compatible = "gpio-leds";
 
-		/* Colour assignment copied from MCU3; verify on hardware. */
+		/* PB14 green, PB13 red: confirmed by eye on hardware (T2b). */
 		green_led: led_0 {
 			gpios = <&gpiob 14 GPIO_ACTIVE_HIGH>;
 			label = "LED1";
@@ -48,7 +48,7 @@
 		storage-mcu-partition = &storage_mcu_partition;
 	};
 
-	/* Same indices as colibri_mcu3, so the existing shield keeps resolving. */
+	/* Colibri connector indices; the carrier shields resolve through them. */
 	mcu_connector: mcu-slot-connector {
 		compatible = "gpio-nexus";
 		#gpio-cells = <2>;

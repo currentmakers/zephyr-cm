@@ -12,7 +12,6 @@ software planned after it, runs on:
 | Colibri MCU2 rev C | STM32H562RGT6 | Cortex-M33 @ 250 MHz | 1 MB / 640 kB | 16 MB W25Q128 on the shared SPI bus | none (a Streamline H562 draft exists, but it is not Colibri) |
 | Colibri MCU6 rev A | STM32H735RGV6 | Cortex-M7 @ 550 MHz | 1 MB / 564 kB | 16 MB W25Q128 on the shared SPI bus | none |
 | Colibri MCU7 rev A | RP2350A | 2× Cortex-M33 @ 150 MHz | none / 520 kB | 16 MB W25Q128 on **QSPI (XIP boot flash)** | none |
-| *Colibri MCU3 rev C* | *STM32F405RGT6* | *Cortex-M4 @ 168 MHz* | *1 MB / 192 kB* | *16 MB* | *working, deprecated* |
 
 The modules are used on the **Colibri 8 rev B** carrier (7 I/O slots and 1 Communications slot), with the
 **Colibri Comm Ethernet rev A** (W5500) as the first comm module.

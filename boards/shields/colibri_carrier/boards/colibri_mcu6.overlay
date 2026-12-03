@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * colibri_carrier on colibri_mcu6 (STM32H735): SoC glue for LED_STATUS.
- * LED_STATUS = PB5, TIM3_CH2 AF2 (hardware-reference §1), as on MCU3.
+ * LED_STATUS = PB5, TIM3_CH2 AF2 (hardware-reference §1).
  *
  * On H7 the DMA request is routed through DMAMUX1, whose cells are
  * <channel request config> instead of the F4's <stream channel config features>.

@@ -81,7 +81,7 @@ snubber on VLXSMPS, 3×2.2 µF + 10 µF on VCAP) and on hardware: PWR_CR3 = 0x00
 
 ### F6. MCU6 has no LSE crystal (Low)
 
-The RTC and LPTIM must use LSI, and the timekeeping accuracy is correspondingly poor. MCU2 and MCU3 do have an LSE.
+The RTC and LPTIM must use LSI, and the timekeeping accuracy is correspondingly poor. MCU2 does have an LSE.
 
 ### F7. MCU7 has no separate storage flash (Medium)
 
@@ -106,11 +106,13 @@ still floats until the shield sets the TCA6424A. **Rev C:** 10 k pull-ups on CS_
 
 ## Software gaps
 
-### G1. MPU code arena is ARMv7-M specific (Blocker for runtime on MCU2/MCU7)
+### G1. MPU code arena (resolved for MCU6 2026-12-03; to verify on MCU2/MCU7)
 
-`colibri-runtime/src/slots/code-arena.c` builds ARMv7-M power-of-two MPU regions. The H562 and RP2350 are
-**ARMv8-M** (base/limit regions with 32 B granularity, MAIR attributes). The H735 is ARMv7-M, but the region
-addresses differ and the **I-cache must be invalidated** after loading code into SRAM, with the D-cache cleaned first.
+The runtime no longer builds an MPU table of its own. The arena lies directly above the kernel SRAM
+(`boards/<board>.overlay`), outside every static MPU region, and is executable through the background memory map
+(Zephyr enables the MPU with PRIVDEFENA). The loader cleans the D-cache over the window and invalidates the I-cache
+(Cortex-M7). The H562 and RP2350 are **ARMv8-M**, with byte-granular region limits, so the same layout should work
+there; check that their SoC tables don't cover the arena and that the background map is executable for SRAM.
 
 ### G2. ARM PIC slot drivers and core compatibility (Medium)
 
