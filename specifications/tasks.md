@@ -13,15 +13,16 @@ MCU7, so it surfaces the MPU work early.
 
 ## Phase 0: Ground work and decisions
 
-- [ ] **T0.1 Decide D1–D3 and answer Q1–Q5** (see findings-and-decisions.md). *(hw)*
-  Done when: the decisions are written into findings-and-decisions.md.
+- [x] **T0.1 Decide D1–D3 and answer Q1–Q5** (see findings-and-decisions.md). *(hw)* Done 2026-12-03 (Q3 from the
+  netlist, Q6/Q7 too).
 - [x] **T0.2 Development workflow.** *(cm)* Resolved 2026-12-01 by the workspace reorganization: the workspace
   (`~/dev/currentmakers/colibri-zephyr`, manifest repo `colibri-manifest`) holds the only checkout of this
   repository, so local board edits are what gets built, without `BOARD_ROOT`.
-- [ ] **T0.3 Baseline.** *(cm, rt)* Commit or park the current uncommitted MCU3/carrier tweaks (I2C fast mode,
-  8 MHz carrier flash, CS settle delay). The former second clone had different ones (I2C standard speed,
-  `i2c-mux-idle-disconnect`, carrier flash at 1 MHz), saved as `wip-workspace-clone-0355bb4.patch`. Decide between
-  them. Record a known-good build of `colibri_mcu3 + colibri_carrier`, with its flash/RAM usage, as the reference.
+- [~] **T0.3 Baseline.** *(cm, rt)* 2026-12-03: the tweaks of this working tree (I2C fast mode, 8 MHz carrier flash,
+  CS settle delay) are committed (`e9ac521`); the former second clone's (I2C standard speed,
+  `i2c-mux-idle-disconnect`, carrier flash at 1 MHz) stay in `wip-workspace-clone-0355bb4.patch` for reference.
+  **The reference is MCU6 + Colibri 8 rev B** (MCU3 is given up). Record a known-good build of colibri-runtime on
+  `colibri_mcu6` with the rev B carrier shield, with its flash/RAM usage, as the reference.
   Done when: a tagged commit exists and the reference footprint is in this file's appendix.
 - [ ] **T0.4 Repo hygiene.** *(cm)* Move the Streamline drafts out (or into a clearly separate `boards/currentmakers/streamline/`),
   stop tracking `.idea/` (it is gitignored but committed), and fix the `stm32c562xx` typo in the Streamline H562 `board.yml`.
@@ -95,6 +96,9 @@ MCU7, so it surfaces the MPU work early.
 
 ## Phase 2c: Colibri MCU7 (RP2350A)
 
+- [ ] **T2c.0 MCU7 rev A bare-metal validation** *(hw, cm)*, in a session of its own, before MCU7 rev B is ordered
+  and before any Zephyr work on MCU7: SWD, the UARTs, the LEDs (GPIO14 = red, GPIO15 = green), SPI, I2C and WS2812.
+  Rev A has its USB pair swapped (Q4), so USB is not part of it. The bare-metal project is removed afterwards.
 - [ ] **T2c.1 Board skeleton** `colibri_mcu7` with soc `rp2350`, variant `rp2350a`, cpucluster `m33`, so the target is
   `colibri_mcu7/rp2350a/m33`. Use `boards/raspberrypi/rpi_pico2` as the template (UF2/picotool/openocd runners, boot2 or
   image-definition block). *(cm)* Delete the broken `streamline_rp_2354` draft (it contains STM32 clock nodes) or fix it separately.
@@ -111,7 +115,7 @@ MCU7, so it surfaces the MPU work early.
 
 ## Phase 3: Colibri 8 rev B carrier shield
 
-- [ ] **T3.1 New shield `colibri_8` (rev B)** *(cm)*. Freeze the existing one as `colibri_8_reva` per D2.
+- [ ] **T3.1 New shield `colibri_8` (rev B)** *(cm)*. Rev A is not supported (D2): the rev B description replaces it.
   Contents: TCA9548A @0x70 with ch0–ch7, TCA6424A @0x22 on ch0, HDC2010 @0x40 on ch0, slot EEPROMs @0x50 on ch1–7, slot
   power/reset `gpio-leds` with **index 0 = comm slot** and 1–7 = I/O slots, carrier flash with partitions, a 9-LED WS2812 chain
   (through `colibri_led_status`), and the watchdog pins. Uses only connector labels (T1.3). Depends on T1.1 and T1.3.
@@ -120,13 +124,17 @@ MCU7, so it surfaces the MPU work early.
   Done when: LittleFS on `/carrier` survives 1000 mount/write/remount cycles with slot traffic interleaved.
 - [ ] **T3.3 Slot SPI sub-select API.** *(cm, rt)* Expose a function or driver for setting the SPICS1/2 sub-address for a
   slot transaction (for example `colibri_slot_spi_select(slot, sub)`), so slot drivers no longer poke PA4/PA8 directly.
-- [ ] **T3.4 Slot power sequencing.** *(cm)* Default all slots and the comm slot off. Provide a power-on-plus-reset-release
+- [ ] **T3.4 Slot power sequencing.** *(cm)* I/O slots 1–7 may default off; **the comm slot (0) is never switched** (T4.3:
+  on rev B nothing drives P00 low, on rev C its supply is hard-wired). Follow T4.3's power-cycle rules for slots
+  1–7 (signals low or high-impedance before power-on, the bleeder downtime). Provide a power-on-plus-reset-release
   helper with configurable delays. Document that slot EEPROMs are only readable when the slot is powered (see the runtime commit
   "eeprom-reading mystery").
 - [ ] **T3.5 HDC2010 sensor.** *(cm)* Enable `ti,hdc20xx` and verify the readings. `~INT` is not connected, so use polling only.
-- [ ] **T3.6 External watchdog (STWD100).** *(cm)* Decide whether to use it (F4). If yes: a small driver or a
+- [ ] **T3.6 External watchdog (STWD100).** *(cm)* Rev C only: on rev B it stays disabled (F4, decided 2026-12-03).
+  A small driver or a
   `zephyr,gpio-watchdog`-style kicker on AUX2, enabled by AUX1 only after boot is complete. Long flash erases must kick it.
-- [ ] **T3.7 Carrier identity (Q1).** *(cm, rt)* Implement whatever Q1 decides.
+- [ ] **T3.7 Carrier identity (Q1).** *(cm, rt)* Until rev C: hard-coded in the firmware, no hardware store. The comm
+  module stays slot 0. On rev C: read the carrier EEPROM (ch0, 0x52/0x53, see Q1) and drop the hard-coded identity.
 - [ ] **T3.8 Shield sample** `samples/carrier_bringup`: I2C mux scan per channel, read EEPROM headers of powered slots, carrier
   flash JEDEC/LittleFS test, LED chase, HDC2010 read, SLOT_AVAIL readout. *(cm)*
   Done when: it runs green on MCU2 + Colibri 8 rev B.
@@ -269,7 +277,8 @@ MCU7, so it surfaces the MPU work early.
   flashing instructions. *(cm)*
 - [ ] **T6.3 Hardware bring-up checklist** `specifications/bringup-checklist.md`: power, SWD connect, console, LEDs, flash
   ID, LittleFS, USB, I2C scan, carrier functions, Ethernet. Use one copy per board in the sign-off. *(cm)*
-- [ ] **T6.4 MCUboot** (pending Q5): partition layouts per board (H562/H735: internal 1 MB with the secondary slot in external
+- [ ] **T6.4 MCUboot** (not for the first release, Q5; revisit on rev C, where an update is first written to external
+  flash): partition layouts per board (H562/H735: internal 1 MB with the secondary slot in external
   flash; RP2350: everything in QSPI), image signing, and updates over USB and Ethernet.
 - [ ] **T6.5 Decide the fate of MCU3**: keep building it in CI as legacy, or remove it once MCU2 is at feature parity.
 

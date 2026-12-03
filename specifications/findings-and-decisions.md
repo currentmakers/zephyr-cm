@@ -54,16 +54,20 @@ Each point below must change for rev B:
 - The overlay references `&gpioa`, `&gpiob`, `&pwm3`, `&dma1` and STM32 DMA cells, so it cannot work on MCU6 (a
   different DMA) or MCU7 (no STM32 at all).
 
-**Decision D2 is needed: is rev A still supported?** Recommendation: rename the shield into `colibri_8_reva`
-(frozen, MCU3 only) and add a new `colibri_8` shield for rev B. The `colibri_carrier` name could stay as an alias
-for one release.
+**D2 decided (2026-12-03): rev A is not supported.** Colibri 8 rev A was discontinued long ago and never shipped.
+Rev B is the current prototype and will not ship to customers either; rev C is the first product. The rev B shield
+replaces the rev A description (T3.1); no frozen `colibri_8_reva` is kept.
 
 ### F4. External watchdog on the carrier (Medium; rev C moves ~WD_ENABLE to TCA6424A P20 and U10 to 3.3 V)
 
 The STWD100 timeout is about 1.6 s typical. It is disabled by a pull-up on ~WD_ENABLE (AUX1). If firmware ever
 drives AUX1 low, it must kick AUX2 continuously, including during long flash erases and LittleFS formatting.
 Otherwise WDO pulls the main buck's EN low and **the whole board is power-cycled**, including every slot and the
-comm module. It is not just an MCU reset. Today no code touches it. Task T3.6 decides whether it is used.
+comm module. It is not just an MCU reset. Today no code touches it.
+
+**Decided (2026-12-03): the watchdog stays disabled on rev B.** On rev B the STWD100 runs from 5 V while the MCU
+drives WDI and ~WD_ENABLE at 3.3 V (Q7), so it is not used; it is primarily a customer safety feature. Rev C fixes the
+supply (U10 at 3.3 V) and is where T3.6 is done.
 
 ### F5. MCU6 power-supply configuration must match the hardware (resolved 2026-11-29)
 
@@ -134,9 +138,14 @@ SPICS1/2, and multi-function slots need SPICS1/2 as sub-address bits. **Decision
 drivers, or (b) write a small `currentmakers,colibri-spi-select` driver that asserts a GPIO pattern per child. (a)
 is enough for carrier flash and W5500 after F1 option A. (b) is cleaner long-term.
 
+**D3 decided (2026-12-03): option (a).** SPICS1/2 address the sub-devices of a module with more than one SPI device
+(for example the Colibri Pt1000, two MAX31865). They take effect only while the slot's own ~SPICS0 is low, so the
+slot CS stays the one `cs-gpios` entry in DT, SPICS1/2 are held low by default, and the runtime sets the
+sub-address before a transfer to a multi-device module.
+
 ## Open questions for the hardware owner
 
-- Q1: The carrier EEPROM was dropped from rev B by mistake and will return in rev C. On rev A it was **slot 0** in
+- Q1 **(decided 2026-12-03, see below)**: The carrier EEPROM was dropped from rev B by mistake and will return in rev C. On rev A it was **slot 0** in
   the runtime: a standard `eeprom_layout_t` image built by `colibri-drivers` (`add_colibri_driver(carrier … "Colibri 8"
   1025 A)`) that held the identity, serial, links, calibration block and the **carrier PIC driver**
   (`colibri-drivers/carrier/carrier.c`, still a stub with TODOs for the watchdog kick and HDC2010 publishing). The
@@ -146,12 +155,24 @@ is enough for carrier flash and W5500 after F1 option A. (b) is cleaner long-ter
   at the end of the carrier flash, with the same header layout as the EEPROM, so the runtime reads one format from
   two backends. Separately, give the comm module its own slot index (for example slot 8) instead of reusing slot 0. Also check whether rev C can put the EEPROM back on ch0 at an address that does not clash with the comm
   module EEPROM (0x50/0x51). The M24M01's E1/E2 pins allow 0x54/0x55 for example.
-- Q2: Which LED colour is on GPIO14 and which on GPIO15 on MCU7?
+  **Decided:** the comm module stays **slot 0** (other carriers, e.g. Colibri 3 and 16, would otherwise move the
+  comm slot number). Rev C puts the carrier EEPROM (U4) back on **ch0** with E1 = +3V3 and E2 = GND (rev-c netlist,
+  2026-12-03): device select `1010 E2 E1 A16 R/W` = `0b101001xx`, i.e. 7-bit **0x52/0x53** (A16 selects the
+  upper 64 KiB), identification page 0x5A. No clash with the comm module EEPROM (0x50/0x51, ID page 0x58), the
+  HDC2010 (0x40) or the TCA6424A (0x22) on the same channel. Until rev C the
+  carrier identity is **hard-coded in the firmware**, with no hardware store; replace it when rev C exists.
+- Q2: Which LED colour is on GPIO14 and which on GPIO15 on MCU7? **Answered 2026-12-03:** GPIO14 = red,
+  GPIO15 = green.
 - Q3: ~~What do the SLOT_AVAIL[4:0] straps mean?~~ Answered from the netlist: R1–R3 pull up and R4–R5 pull down, so
   the value is **7** (I/O slots only; the comm slot isn't counted).
-- Q6: Is slot and comm power **default-on** intentional? The PWR_Xn lines are pulled up to 3V3, so every slot powers up
+- Q6 **(decided 2026-12-03: the comm slot is never power-cycled; rev C hard-wires it, see tasks.md T4.3)**: Is
+  slot and comm power **default-on** intentional? The PWR_Xn lines are pulled up to 3V3, so every slot powers up
   before firmware runs. See carrier-rev-c-validation.md C2/P5.
 - Q7: The STWD100 runs from the 5 V LDO, but the MCU drives WDI and ~WD_ENABLE at 3.3 V. Is that within the WDI input
-  threshold? See carrier-rev-c-validation.md C4/P3.
+  threshold? See carrier-rev-c-validation.md C4/P3. **Answered 2026-12-03:** it is an issue; rev C fixes it, and
+  rev B keeps the watchdog disabled (F4).
 - Q4: What are the MCU7 rev A fixes (commit `a0fd6bd`)? Are boards in hand built from the fixed files?
+  **Answered 2026-12-03:** on MCU7 rev A the USB pair is swapped. Rev B is not made yet: rev A gets a bare-metal
+  validation first (T2c.0), then rev B is ordered, and only then is MCU7 brought into Zephyr.
 - Q5: Should MCUboot plus firmware updates over USB/Ethernet (MCUmgr SMP) be a requirement for the first release?
+  **Answered 2026-12-03: no.** Revisit on rev C, where an update is first written to external flash.
