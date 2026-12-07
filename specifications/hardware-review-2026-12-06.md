@@ -1,4 +1,4 @@
-# Colibri hardware review, 2026-12-06 (updated twice on 2026-12-07)
+# Colibri hardware review, 2026-12-06 (updated three times on 2026-12-07)
 
 This review follows [hardware-review-2026-12-04.md](hardware-review-2026-12-04.md).
 
@@ -40,6 +40,18 @@ was changed.
 - Comm Ethernet has a GNDA–GNDD net tie;
 - the AQV, PID1, Pt1000 and TRIAC1 PCBs were updated from their schematics.
 
+**Third 2026-12-07 re-check** (evening). The 18 projects in scope were exported and checked again. ERC and DRC have no
+unexcluded items on any of them, and schematic parity is clean everywhere. Verified changes:
+- **AIC:** a series PTC and a shunt clamp per channel; R11/R12 are 1.5 k. **The new clamps are mounted backwards
+  (High), see AIC.**
+- MCU2 and MCU6 HSE load capacitors are 12 pF.
+- BOM data filled in: AIV D3/D4, AQV U1–U3, FET U1, and the STM32C071 MPN on PID1, DIU and RS485U.
+- The RS485I/U stray power symbols are gone, and the DIU and Colibri 8 PCBs were updated from their schematics.
+
+Still open across all boards: the AIC clamp orientation, the DII and RS485I STM32C071 MPN fields, the Colibri 8
+watchdog redesign and its related checks, the TRIAC1 PCA9536 source current and contact current, and a few minor
+BOM fields.
+
 Items marked **Fixed (12-07)** were open on 2026-12-06 and are now resolved. Items marked **New (12-07)** were found in
 a re-check.
 
@@ -51,30 +63,30 @@ Severity tags:
 - **Info**: no change needed.
 - **Site**: the shop page disagrees with the hardware.
 
-## Summary (2026-12-07, second re-check)
+## Summary (2026-12-07, third re-check)
 
 "PCB not synced" means that DRC parity reports field or value differences between the schematic and the PCB: the PCB
 was not updated from the schematic (F8) after the last schematic edits.
 
 | Module | Revision checked | ERC | DRC | Must fix before the next order |
 |--------|------------------|-----|-----|--------------------------------|
-| DIU | rev C (e3da051 + working tree) | 0 (2 excluded) | 0 (8 excluded); 2 parity warnings (U2, PCB not synced) | Sync the PCB. U2 MPN field. |
+| AIC | rev C (e42b54e + working tree) | 0 | 0 | **D6/D7 (SMAJ10A) mounted backwards (High).** D3 BOM data. D4 vs D3 choice. |
+| Colibri 8 | rev C (branch `rev-c`, a532e6d + working tree) | 0 | 0 (6 courtyard overlaps excluded) | **Watchdog: review and probably redesign.** |
+| TRIAC1 | rev C (16bd4cf + working tree PCB) | 0 | 0 | PCA9536 source current and contact current (decisions). Regenerate production files. |
 | DII | rev B (5196ac3 + working tree) | 0 | 0 (4 excluded) | U2 MPN field |
-| Colibri 8 | rev C (branch `rev-c`, a532e6d + working tree) | 0 | 0 (6 courtyard overlaps excluded); 1 parity warning (D2 MF) | **Watchdog: review and probably redesign.** Sync the PCB. |
-| TRIAC1 | rev C (16bd4cf + working tree PCB) | 0 | 0 | PCA9536 source current (decision). Regenerate production files. |
+| RS485I | rev A (3991489 + working tree) | 0 (1 excluded) | 0 (4 excluded) | U3 MPN field |
+| DIU | rev C (e3da051 + working tree) | 0 (2 excluded) | 0 (8 excluded) | Q2/Q4/Q6/Q8 MPN field (minor) |
+| RS485U | rev B (af93110 + working tree) | 0 | 0 (8 excluded) | D1–D4 MPN field (minor) |
+| DIO1 | rev C (fe8c0fb, unchanged) | 0 | 0 (16 excluded) | C4 MPN field (minor) |
+| PID1 | rev C (5c69d4f + working tree) | 0 | 0 | Check the new LQFP-32 layout. U6B unused half. |
+| AQV | rev C (43f0d07 + working tree) | 0 (1 excluded) | 0 | none |
 | Pt1000 | rev C (810568e + working tree) | 0 (1 excluded) | 0 | none |
-| AQV | rev C (43f0d07 + working tree) | 0 (1 excluded) | 0 | BOM fields (U1–U3 MPN) |
-| PID1 | rev C (5c69d4f + working tree) | 0 | 0 | U4 MPN field. Check the new LQFP-32 layout. |
-| RS485I | rev A (3991489 + working tree) | **1 error** (stray power symbol) | 0 (4 excluded) | Delete the stray GND symbol. U3 MPN field. |
-| RS485U | rev B (af93110 + working tree) | **1 error** (stray power symbol) | 0 (8 excluded) | Delete the stray +3V3 symbol. U3 MPN field. |
-| FET | rev C (8360657, unchanged) | 0 (8 excluded) | 0 (8 excluded) | U1 BOM data. Site text. |
-| AIV | rev C (d551231, unchanged) | 0 | 0 | D3/D4 BOM data |
-| AIC | rev C (e42b54e, unchanged) | 0 | 0 | (open from 2026-12-04) |
-| DIO1 | rev C (fe8c0fb, unchanged) | 0 | 0 (16 excluded) | none |
-| SSR | rev C (working tree, unchanged) | 0 | 0 (4 excluded) | none |
-| MCU2 | rev C (d972fbf, unchanged) | 0 (3 excluded) | 0 (4 excluded) | HSE load capacitors |
-| MCU6 | rev A+ (a427fb1, unchanged) | 0 (2 excluded) | 0 (4 excluded) | HSE load capacitors |
-| Pt100 | rev A (working tree, unchanged; not in the shop) | 0 | 0 | none |
+| FET | rev C (8360657 + working tree) | 0 | 0 (8 excluded) | Firmware: I2C address 0x20 |
+| AIV | rev C (d551231 + working tree) | 0 | 0 | none |
+| SSR | rev C (working tree) | 0 | 0 (4 excluded) | none |
+| MCU2 | rev C (d972fbf + working tree) | 0 (3 excluded) | 0 (4 excluded) | none |
+| MCU6 | rev B (a427fb1 + working tree) | 0 (2 excluded) | 0 (4 excluded) | none |
+| Pt100 | rev A (working tree; not in the shop) | 0 | 0 | none |
 | Comm Ethernet | rev A (2511695 + working tree) | 0 | 0 | none |
 
 ## Cross-module
@@ -140,6 +152,8 @@ was not updated from the schematic (F8) after the last schematic edits.
     - on the plain part, +3V3 lands on PC6. That is harmless as long as firmware never drives PC6 as an output.
   - Make the MPN match the LCSC number on each board. Preferably use one variant everywhere: the N part, which matches
     the symbol. Check LCSC stock before ordering.
+  - **Third re-check:** PID1, DIU and RS485U now say STM32C071KBT6N, matching C41537403. **Still open: DII**
+    (C42116633 = plain KBT6, MPN says KBT6N) **and RS485I** (C41537403 = KBT6N, MPN says KBT6).
 - **(BOM) M24M01-R is NRND at ST**, and it is the identity EEPROM on every module and on the carrier. It still works and
   is still stocked. Choose a pin- and address-compatible successor once, for all boards, before stock becomes a
   problem.
@@ -158,8 +172,9 @@ Changes since e3da051:
 Findings:
 - **Fixed (12-07, second re-check).** R1/R6/R11/R16 (470 Ω, LED series) are now C23179. They were C1671, a 47 pF
   capacitor.
-- (BOM) U2 is now C41537403 (STM32C071KBT6N), but its MPN field says STM32C071KBT6. See Cross-module.
-- (BOM) PCB not synced: U2's value and LCSC number in the PCB are still the old ones (C42116633).
+- **Fixed (12-07, third re-check).** U2's MPN now says STM32C071KBT6N, matching C41537403, and the PCB is updated from
+  the schematic.
+- (BOM, minor) Q2/Q4/Q6/Q8 (2N7002, C8545) have no MPN or manufacturer.
 - (Info) The input circuit is unchanged: 10 k from +12V to the terminal, then 10k/10k to the 2N7002 gate.
   - On the 13.5 V rail, an open contact gives about 4.5 V at the gate.
   - A closed contact draws 1.35 mA wetting current (1.2 mA on a rev B carrier).
@@ -176,7 +191,8 @@ Changes since 5196ac3:
 Findings:
 - **Fixed (12-07, second re-check).** R1 and R4 (R6 renumbered; the nets are unchanged) are now 470 Ω, C23179. They
   were C1671, a 47 pF capacitor.
-- (BOM) U2 is C42116633 (STM32C071KBT6, no N), but its MPN field says STM32C071KBT6N. See Cross-module.
+- **(BOM, still open after the third re-check)** U2 is C42116633 (STM32C071KBT6, no N), but its MPN field says
+  STM32C071KBT6N. Use C41537403 to match the symbol and the other modules. See Cross-module.
 - (Info) The working tree deletes `rev_B/` ERC/DRC report files (`git status`: D). Intended?
 - ERC is 0. DRC: 4 copper-edge clearances, excluded. Parity is OK.
 
@@ -184,12 +200,12 @@ Findings:
 
 The only change is that the NRST pull-up is removed (RS485I R4, RS485U R10).
 
-- **(Low) ERC error: a power symbol left behind by the removed pull-up.**
-  - RS485I: a GND symbol, `#PWR03`, at (218.44, 20.32) mm.
-  - RS485U: a +3V3 symbol at (143.51, 68.58) mm.
-  - Both are "Input Power pin not driven". The committed versions have no ERC error. Delete the stray symbols.
-- Second re-check: both U3s now use the plain LQFP-32 footprint and LCSC C41537403 (STM32C071KBT6N). Their MPN fields
-  say STM32C071KBT6. See Cross-module. The stray power symbols are still there.
+- **Fixed (12-07, third re-check). The stray power symbols** (RS485I GND `#PWR03`, RS485U +3V3) left by the removed
+  pull-ups are deleted. ERC is clean on both.
+- Both U3s use the plain LQFP-32 footprint and LCSC C41537403 (STM32C071KBT6N).
+  - RS485U: **fixed (third re-check)**, the MPN now says STM32C071KBT6N.
+  - **RS485I: still open.** The MPN says STM32C071KBT6. See Cross-module.
+- (BOM, minor) RS485U D1–D4 (PSM712, C32677) have no MPN or manufacturer.
 - DRC: hole clearances, excluded. Parity is OK.
 
 ## Colibri TRIAC1 rev C: back to an ordinary triac (Z0107MN)
@@ -281,7 +297,7 @@ Changes since a532e6d, all verified:
 
 Findings:
 1. **Fixed (12-07, second re-check). (BOM) D2 SMAJ40CA** now has Littelfuse SMAJ40CA, C223989. The PCB still lacks the
-   MF field (parity warning); update the PCB from the schematic.
+   MF field (parity warning); update the PCB from the schematic. **Third re-check:** the PCB is updated too.
 2. **(Info)** U2 (MCP1792, 55 V max) remains the lowest-rated part on Vin. Positive surges after D1 are absorbed
    mostly by the 2.7 mF bulk capacitance, about +6 V for a 0.5 kV / 2 Ω line-to-line surge. At 1 kV the margin to
    55 V is gone. If more margin is wanted, use a higher-voltage regulator for U2.
@@ -332,7 +348,7 @@ Checked and fine:
   - carrier flash = SLOT_CS low, SPICS1 low, SPICS2 high;
   - W5500 = all three low (Comm Ethernet U1 ORs them).
 
-## Colibri FET rev C (TCA6408A, DMN10H220L, SMAJ58A; unchanged)
+## Colibri FET rev C (TCA6408A, DMN10H220L, SMAJ58A; working tree)
 
 The 2026-12-04 findings are fixed:
 - U1 VCCP is now on +5V, so the gates are driven at 5 V.
@@ -349,7 +365,7 @@ The 2026-12-04 findings are fixed:
   - The SMAJ58A is not a freewheel diode. The site says "freewheel diode per output".
 - **(Info) Gate circuit.** The gate pull-downs (R8/R10–R12) go to GNDPWR (= G0 on the carrier = GND through R7), which
   is fine.
-- **(BOM)** U1 TCA6408APW has no LCSC or MPN.
+- **Fixed (12-07, third re-check). (BOM)** U1 is now TI TCA6408APWR, C206177.
 - **(Firmware)** The I2C address is now 0x20 (TCA6408A, ADDR = GND) instead of 0x41 (PCA9536). The io_fet driver must
   change.
 - **(Site)** The page still says IRLL110, PCA9536 at 0x41, "freewheel diode" and "DC only (revision B)". Update it for
@@ -384,7 +400,7 @@ Findings:
 - **(Info) MCP4725 logic levels.** VDD is now 4.096 V, so VIH = 0.7 × VDD = 2.87 V. The 3.3 V I2C pull-ups clear that
   by 0.43 V, which is enough but not generous. SDA/SCL stay within VDD + 0.3 V.
 - **(BOM)**
-  - U1/U2 (MCP4725A0) and U3 (LM358, C7950) have no MPN or manufacturer.
+  - **Fixed (12-07, third re-check).** U1/U2 are Microchip MCP4725A0T-E/CH and U3 is onsemi LM358DR2G (C7950).
   - **Fixed (12-07, second re-check).** The PCB is updated from the schematic, so the leading spaces are gone there
     too.
 - **(Site)**
@@ -406,30 +422,56 @@ Findings:
   - Pin functions are identical, pin 20 = VDDIO2 = +3V3, and there is no exposed pad any more.
   - DRC is clean (0 unconnected, parity OK), so the larger package is placed and routed. Check the layout visually
     around the MCU, since it was redone.
-  - The MPN field says STM32C071KBT6. See Cross-module.
+  - **Fixed (12-07, third re-check).** The MPN field now says STM32C071KBT6N.
 - **Fixed (12-07, second re-check).** The PCB is updated from the schematic.
 
-## Colibri AIV rev C (unchanged)
+## Colibri AIV rev C (working tree)
 
 - (Fixed on 12-06) R5/R6 are 1.5 k. With 24 V wired to an input by mistake, the clamp current into +3V3 is about 5 mA
   instead of the op-amp's short-circuit current.
   - The ADS1115's input impedance (about 710 kΩ differential at ±4.096 V) and 1.5 k give a gain error of about
     0.2 %, which calibration removes.
-- (BOM) D3/D4 (SMAJ26A) have no LCSC, MPN or manufacturer. The AQV uses SMAJ26A as C148225.
+- **Fixed (12-07, third re-check). (BOM)** D3/D4 are GOODWORK SMAJ26A, C2848697.
 - (Info) AIN0 measures +3V3. This can be used for a supply check.
 - (Info) The LM358 supply is now 13.5 V on a rev C carrier. That gives more input headroom and changes nothing else.
 
-## Colibri AIC rev C (unchanged since 2026-09-04)
+## Colibri AIC rev C (working tree)
 
-The findings from the 2026-12-04 review are still open:
-- **(Medium) No current limit on the 150 Ω 1206 shunt.** A 24 V supply wired straight across an input puts 3.8 W into
-  the shunt, and the SMAJ26CA does not clamp at 24 V. Add a PTC (about 50 mA hold) in series.
-- **(Low) The op-amp clamp resistors R11/R12 are 100 Ω.** This is the same weakness that was fixed on AIV with 1.5 k.
-  - When an input is overdriven, the LM358 output (up to about 11.5 V on a rev C carrier) pushes up to its
-    short-circuit current through the Schottky into +3V3.
-  - Use 1.5 k, as on AIV.
-- **(Info) Readings clip at about 22 mA.** At 22 mA the shunt voltage reaches 3.3 V and the Schottky clamp starts
-  conducting. NAMUR fault levels (≥ 21 mA) can still be detected; readings above about 22 mA clip.
+**Changed (12-07, third re-check): input protection per channel**, as discussed on 2026-12-07:
+- A/B: R4 (150 Ω shunt) from Aterm to node B′, **F2** (Littelfuse 1206L010/60WR, C2153714) from B′ to Bterm, **D6**
+  (Littelfuse SMAJ10A, C148210) across R4, and R3 now senses at B′.
+- C/D: R2 from Cterm to D′, **F1** from D′ to Dterm, **D7** across R2, and R6 senses at D′.
+- The PTC sits in the return leg instead of the feed. That works equally well: the loop current is the same everywhere
+  in the series loop, and the amplifier senses across the shunt only.
+- Why it works: during a fault (shorted transmitter, 24 VDC or 24 VAC across the input), the clamp pulls amps through
+  the PTC, so it trips quickly. Without the clamp, the 150 Ω shunt would limit the fault current to about 160 mA,
+  below the 250 mA trip current, and the shunt would burn.
+- The 1206L010/60 keeps 42 mA hold at 85 °C. The SMAJ10A leaks at most 5 µA at 10 V (0.03 % of the span, worst case);
+  at the 3.75 V working maximum it is far lower.
+- **Fixed (12-07, third re-check).** R11/R12 (op-amp output to the Schottky clamp) are 1.5 k, as on AIV.
+
+Findings:
+1. **New (12-07). (High) D6 and D7 are mounted backwards: they conduct in normal operation.**
+   - In KiCad's `Diode:SMAJ10A` symbol, pin 1 (named "A1") is the **cathode**, and so is pad 1 of `D_SMA`.
+   - D6 pin 1 is on B′ and pin 2 on Aterm; D7 pin 1 is on D′ and pin 2 on Cterm. So each cathode is on the
+     **negative** end of its shunt.
+   - The amplifier reads Aterm − B′ (and Cterm − D′), so the loop current flows from A to B. That makes the anode
+     positive: the diode is forward-biased.
+   - Result: above about 0.6 V across the shunt (about 4 mA), the diode takes the current, and every reading is stuck
+     near 4 mA. In a fault the "clamp" is a forward diode, which still trips the PTC, but in the wrong place.
+   - Fix: rotate D6 and D7 by 180° so that the cathode (band) is on Aterm and Cterm. Then reverse polarity forward-biases
+     the diode at about 1 V, which is harmless, and a stiff supply trips the PTC.
+2. **(BOM) D3 (SMAJ40CA, Cterm–Dterm) has no LCSC, MPN or manufacturer.** C223989 (Littelfuse) is used on SSR and
+   Colibri 8.
+3. **(Decision) The two channels have different front TVSs.** A/B has D4 SMAJ26CA; C/D has D3 SMAJ40CA.
+   - The SMAJ26CA (VBR 28.9 V min) conducts on the peaks of a 24 VAC miswire (34–42 V) before the PTC has tripped,
+     and nothing limits its current, because it sits in front of the PTC.
+   - The SMAJ40CA does not. Its maximum clamping voltage (about 64.5 V) is above the PTC's 60 V rating, but only for
+     microseconds during a surge.
+   - The PTC and the SMAJ10A already handle surges, so the front TVS can also be left out. Either way, make A/B and
+     C/D the same.
+4. **(Info) Readings clip at about 22 mA.** At 22 mA the shunt voltage reaches 3.3 V and the Schottky clamp starts
+   conducting. NAMUR fault levels (≥ 21 mA) can still be detected; readings above about 22 mA clip.
 
 ## Colibri DIO1 rev C (unchanged)
 
@@ -442,11 +484,17 @@ The findings from the 2026-12-04 review are still open:
   - VL = +3V3;
   - REGEN open (internal 5 V regulator).
 - (Info) MAX14906 VDD (pin 11) and VLED are on +12V, which is 13.5 V on a rev C carrier. That is within the VDD range.
-- **Closed (12-07). TVS on the field supply.** The MAX14906 is specified as IEC 61131-2 compliant, so the designer
-  relies on its own robustness. The carrier also clamps G with an SMAJ40CA (Colibri 8 D2).
+- **Closed (12-07). TVS on the field supply.**
+  - The MAX14906 datasheet says the integrated line-to-ground and line-to-line surge protection "only requires a TVS
+    on VDD".
+  - Here the field supply (VDD1–4 = G) is clamped on the carrier by D2, an SMAJ40CA.
+  - (Info) ADI's FAQ states ±1 kV DOI-to-GND surge with an SMBJ36A on VDD. D2 is a smaller part (SMA, 400 W) with a
+    higher clamping voltage (about 64.5 V at its rated pulse current, against 58.1 V for the SMBJ36A), and it sits on
+    the carrier rather than next to the chip. Compare 64.5 V with the VDD absolute maximum in the datasheet.
 - **(Info)** ~VDDOK is pulled up to +12V through R8 (24.9 k) and not routed to the slot. Supply status is available
   only over SPI.
-- **(BOM)** The C4 MPN field reads "Samsung Electro-Mechanics CL31B106KBHNNNE": the manufacturer is repeated in it.
+- **(BOM, minor)** The C4 MPN field reads "Samsung Electro-Mechanics CL31B106KBHNNNE": the manufacturer is repeated
+  in it.
 - **(Info) DC carrier only.** On an AC carrier, the field supply receives the raw AC on G.
 
 ## Colibri SSR rev C (working tree, unchanged)
@@ -462,18 +510,15 @@ The findings from the 2026-12-04 review are still open:
 - (Info) The SMAJ40CA (VBR 44.4 V min) sits close to the AC peak of a lightly loaded 24 VAC transformer (about 42 V).
   This was accepted, given the AQY212GS's 60 V rating.
 
-## Colibri MCU2 rev C and MCU6 (unchanged)
+## Colibri MCU2 rev C and MCU6 (working tree)
 
 Fixed on 12-06:
 - ~Flash_CS pull-up: MCU2 R6, MCU6 R7.
 - MCU6 now has an LSE (Q13FC135, 12.5 pF CL, with 20 pF caps, which is fine).
 
-- **(Low) HSE load capacitors are too large.**
-  - The X322516MLB4SI (C13738) is a **9 pF** load crystal according to the LCSC and JLCPCB listings. MCU2 (C9/C10)
-    and MCU6 (C18/C19) use 20 pF.
-  - With about 3 pF stray, the effective load is about 13 pF instead of 9 pF. The oscillator runs a few tens of ppm
-    slow and with less start-up margin.
-  - Harmless for USB FS (±2500 ppm), but worth matching: **12 pF** (2 × (9 − 3)).
+- **Fixed (12-07, third re-check). HSE load capacitors.** The X322516MLB4SI (C13738) is a 9 pF load crystal. The
+  capacitors are now 12 pF (FH 0402CG120J500NT, C1547): MCU2 C9/C10, and MCU6 C1/C8 (which replace C18/C19). With
+  about 3 pF stray, the load is 12/2 + 3 = 9 pF.
 - (Info) MCU6 keeps 220 pF (C20) on VLXSMPS. MCU6 3.3 V uses X0 pin 2 only (see Cross-module).
 - (Info) Both modules pull ~IO_RST down with 10 k (R4), as intended.
 - (Firmware) The LSE drive level should suit a 12.5 pF crystal (STM32 LSEDRV medium-high).
@@ -523,3 +568,8 @@ Fixed on 12-06:
 - LCSC C41537403 (STM32C071KBT6N): <https://www.lcsc.com/product-detail/C41537403.html>
 - LCSC C42116633 (STM32C071KBT6): <https://www.lcsc.com/product-detail/C42116633.html>
 - LCSC C223989 (SMAJ40CA, Littelfuse), used on SSR and Colibri 8 D2
+- Littelfuse 1206L PTC datasheet (via LCSC C315892):
+  <https://datasheet.lcsc.com/datasheet/pdf/a54e5411abf1153e443b4b285981f895.pdf?productCode=C315892>
+- LCSC C2153714 (1206L010/60WR): <https://www.lcsc.com/product-detail/C2153714.html>
+- LCSC C148210 (SMAJ10A, Littelfuse): <https://www.lcsc.com/product-detail/C148210.html>
+- ADI MAX14906 FAQ (surge with SMBJ36A on VDD): <https://ez.analog.com/interface-isolation/a/documents/c/max14906atm-t-faq>
