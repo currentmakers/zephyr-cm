@@ -14,6 +14,13 @@ was changed.
 - Every Colibri product in the shop data (`site_cm/public/data/products/products.json`), plus Pt100 and Comm Ethernet.
 - DIU, DII, RS485I and RS485U were left out on 2026-12-06 because they had not changed. They have changed since, and
   are included in the 2026-12-07 re-check.
+- **Out of this review for now** (designer's decision, 2026-12-07):
+  - **DP1:** dropped from the product list for the time being, because of a supply issue with the pressure sensor.
+  - **MCU7:** rev A boards are on the bench for testing. Its review items (VREG_FB not routed in the rev B working
+    tree, R2–R4 carrying the 0 Ω part) are in the earlier revisions of this document and come back with the test
+    results.
+- **Site and wiki:** both get a complete update once this review is finished. Site-text items below are input for that
+  update, not separate tasks.
 
 **2026-12-07 re-check.** The designer's changes were verified against the netlists:
 1. The yellow indicator LEDs are now XINGLIGHT XL-3216UYC-FB (C3646939) on every module that has them. The previous
@@ -53,7 +60,6 @@ was not updated from the schematic (F8) after the last schematic edits.
 |--------|------------------|-----|-----|--------------------------------|
 | DIU | rev C (e3da051 + working tree) | 0 (2 excluded) | 0 (8 excluded); 2 parity warnings (U2, PCB not synced) | Sync the PCB. U2 MPN field. |
 | DII | rev B (5196ac3 + working tree) | 0 | 0 (4 excluded) | U2 MPN field |
-| MCU7 | rev B working tree (a0fd6bd, unchanged) | 0 (5 excluded) | **2 unconnected, 2 dangling vias** | **VREG_FB not routed (High). R2–R4 are 0 Ω (High).** |
 | Colibri 8 | rev C (branch `rev-c`, a532e6d + working tree) | 0 | 0 (6 courtyard overlaps excluded); 1 parity warning (D2 MF) | **Watchdog: review and probably redesign.** Sync the PCB. |
 | TRIAC1 | rev C (16bd4cf + working tree PCB) | 0 | 0 | PCA9536 source current (decision). Regenerate production files. |
 | Pt1000 | rev C (810568e + working tree) | 0 (1 excluded) | 0 | none |
@@ -64,11 +70,10 @@ was not updated from the schematic (F8) after the last schematic edits.
 | FET | rev C (8360657, unchanged) | 0 (8 excluded) | 0 (8 excluded) | U1 BOM data. Site text. |
 | AIV | rev C (d551231, unchanged) | 0 | 0 | D3/D4 BOM data |
 | AIC | rev C (e42b54e, unchanged) | 0 | 0 | (open from 2026-12-04) |
-| DIO1 | rev C (fe8c0fb, unchanged) | 0 | 0 (16 excluded) | (VDD TVS to confirm) |
-| SSR | rev C (working tree, unchanged) | 0 | 0 (4 excluded) | Site text |
+| DIO1 | rev C (fe8c0fb, unchanged) | 0 | 0 (16 excluded) | none |
+| SSR | rev C (working tree, unchanged) | 0 | 0 (4 excluded) | none |
 | MCU2 | rev C (d972fbf, unchanged) | 0 (3 excluded) | 0 (4 excluded) | HSE load capacitors |
 | MCU6 | rev A+ (a427fb1, unchanged) | 0 (2 excluded) | 0 (4 excluded) | HSE load capacitors |
-| DP1 | rev B (178feef, unchanged) | 2 warnings (library) | 3 warnings (footprint differs from library) | Library housekeeping only |
 | Pt100 | rev A (working tree, unchanged; not in the shop) | 0 | 0 | none |
 | Comm Ethernet | rev A (2511695 + working tree) | 0 | 0 | none |
 
@@ -138,8 +143,7 @@ was not updated from the schematic (F8) after the last schematic edits.
 - **(BOM) M24M01-R is NRND at ST**, and it is the identity EEPROM on every module and on the carrier. It still works and
   is still stocked. Choose a pin- and address-compatible successor once, for all boards, before stock becomes a
   problem.
-- **(Info) MCU modules use different 3.3 V contacts.** MCU2 uses X pins 2 and 4, MCU6 uses only pin 2, and MCU7 uses
-  only pin 72. The carrier joins pins 2, 4 and 72. One contact is enough for the current these modules draw, but
+- **(Info) MCU modules use different 3.3 V contacts.** MCU2 uses X pins 2 and 4, and MCU6 uses only pin 2. The carrier joins pins 2, 4 and 72. One contact is enough for the current these modules draw, but
   connecting all three on every module costs nothing and halves the contact resistance.
 - **(Info, 12-07) +12V is now 13.5 V on the rev C carrier.** Rev B carriers in the field stay at 12.05 V. Modules must
   work on both. Only AQV/PID1 care, for their 10 V output (see AQV).
@@ -245,25 +249,6 @@ Open items:
 - **Fixed (12-07, second re-check).** The PCB is updated from the schematic, with DRC parity clean.
 - (Info) The 2-wire measurement, Rref 3.9 k 0.1 %, CS decode and TVS are unchanged and fine. Cable resistance adds
   about 0.26 °C per ohm.
-
-## Colibri MCU7: rev B working tree (unchanged)
-
-**(High) U2 pad 50 (VREG_FB) is not connected to +1V1.**
-- DRC (zones refilled) reports two unconnected items at U2.50: a track on B.Cu and a track on In2.Cu. The +1V1 vias
-  at (166.2, 85.8) and (167.8, 90.07) are dangling.
-- VREG_FB is the regulator's feedback input. Without it, the 1.1 V core regulator runs unregulated.
-- The regression came in with commit a0fd6bd ("Fixed mistakes in Rev A"). The layouts at cb76052 (rev A), 3d0d329
-  and dab8a61 are DRC-clean.
-- The `rev_A/` gerbers predate it (dab8a61), so boards already built are not affected.
-
-**(High, BOM) R2/R3 (USB series) and R4 (VREG_AVDD filter) are still 0 Ω parts.**
-- They carry the 0 Ω part's LCSC number, C21189 (0603WAF0000T5E), under the value "27R".
-- Fix: R2/R3 = 27 Ω (0603WAF270JT5E); R4 = 33 Ω, per Raspberry Pi's reference.
-
-Other items:
-- (Info) The RP2350 circuit is otherwise per Raspberry Pi: 3.3 µH inductor; ABM8-272 with 15 pF and 1 k; BOOTSEL via
-  Q1 (AO3400A); ~IO_RST pulled down with 10 k (R5).
-- (Info) The QFN-60 footprint differs from the KiCad library copy (warning only).
 
 ## Colibri 8 rev C (branch `rev-c`, a532e6d + working tree)
 
@@ -457,10 +442,8 @@ The findings from the 2026-12-04 review are still open:
   - VL = +3V3;
   - REGEN open (internal 5 V regulator).
 - (Info) MAX14906 VDD (pin 11) and VLED are on +12V, which is 13.5 V on a rev C carrier. That is within the VDD range.
-- **(Check) Is a TVS on the field supply required?**
-  - It has 4× 1 µF/100 V but no TVS.
-  - Check whether the MAX14906 datasheet's surge guidance requires one for IEC 61000-4-5.
-  - The carrier now clamps G with an SMAJ40CA (Colibri 8 D2). A local TVS remains cheap insurance.
+- **Closed (12-07). TVS on the field supply.** The MAX14906 is specified as IEC 61131-2 compliant, so the designer
+  relies on its own robustness. The carrier also clamps G with an SMAJ40CA (Colibri 8 D2).
 - **(Info)** ~VDDOK is pulled up to +12V through R8 (24.9 k) and not routed to the slot. Supply status is available
   only over SPI.
 - **(BOM)** The C4 MPN field reads "Samsung Electro-Mechanics CL31B106KBHNNNE": the manufacturer is repeated in it.
@@ -478,8 +461,6 @@ The findings from the 2026-12-04 review are still open:
 - (Info) Mapping: IO0 → U2 (a/b) and D1 "OUT1"; IO1 → U5 (c/d) and D2 "OUT2".
 - (Info) The SMAJ40CA (VBR 44.4 V min) sits close to the AC peak of a lightly loaded 24 VAC transformer (about 42 V).
   This was accepted, given the AQY212GS's 60 V rating.
-- **(Site)** The page says AQY212GSZ and 80 mA max. The AQY212GS is rated 1.0 A at 25 °C, derating to about 0.65 A at
-  85 °C. Publish the current you decide on, for example 0.5 A.
 
 ## Colibri MCU2 rev C and MCU6 (unchanged)
 
@@ -496,13 +477,6 @@ Fixed on 12-06:
 - (Info) MCU6 keeps 220 pF (C20) on VLXSMPS. MCU6 3.3 V uses X0 pin 2 only (see Cross-module).
 - (Info) Both modules pull ~IO_RST down with 10 k (R4), as intended.
 - (Firmware) The LSE drive level should suit a 12.5 pF crystal (STM32 LSEDRV medium-high).
-
-## Colibri DP1 rev B (unchanged since 2026-06-21)
-
-- SM7391 and M24M01 on the slot I2C. No issues.
-- (Library) ERC: `SM739x` is not in cmlib, and `M24M01` differs from the library copy. DRC: three footprints differ
-  from their library copies.
-- (BOM) C1/C2 and DP1 have no MPN.
 
 ## Colibri Pt100 rev A (not in the shop; PCB uncommitted; unchanged)
 
