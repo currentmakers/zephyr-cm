@@ -1,4 +1,4 @@
-# Colibri hardware review, 2026-12-06 (updated 2026-12-07)
+# Colibri hardware review, 2026-12-06 (updated twice on 2026-12-07)
 
 This review follows [hardware-review-2026-12-04.md](hardware-review-2026-12-04.md).
 
@@ -25,8 +25,16 @@ was changed.
 5. Also: the Colibri 8 input surge clamp, the D1 upgrade and the RST_X0 pull-down; the slot-reset pull-ups removed on
    all STM32C071 modules; TRIAC1 back to an ordinary triac (Z0107MN); BOM fields filled in on several boards.
 
+**Second 2026-12-07 re-check** (afternoon). All 20 projects were exported and checked again:
+- the 47 pF parts on DIU and DII are replaced with 470 Ω (C23179);
+- every STM32C071 module now uses the LQFP-32 "N" symbol with an LCSC number. PID1 moved from QFN-32 to LQFP-32;
+- Colibri 8 D2 has its BOM data;
+- the Pt1000 value fields are corrected;
+- Comm Ethernet has a GNDA–GNDD net tie;
+- the AQV, PID1, Pt1000 and TRIAC1 PCBs were updated from their schematics.
+
 Items marked **Fixed (12-07)** were open on 2026-12-06 and are now resolved. Items marked **New (12-07)** were found in
-the re-check.
+a re-check.
 
 Severity tags:
 - **High**: wrong or unsafe as built.
@@ -36,23 +44,23 @@ Severity tags:
 - **Info**: no change needed.
 - **Site**: the shop page disagrees with the hardware.
 
-## Summary (2026-12-07)
+## Summary (2026-12-07, second re-check)
 
 "PCB not synced" means that DRC parity reports field or value differences between the schematic and the PCB: the PCB
 was not updated from the schematic (F8) after the last schematic edits.
 
 | Module | Revision checked | ERC | DRC | Must fix before the next order |
 |--------|------------------|-----|-----|--------------------------------|
-| DIU | rev C (e3da051 + working tree) | 0 (2 excluded) | 0 (8 excluded) | **R1/R6/R11/R16 are a 47 pF capacitor (High, BOM)** |
-| DII | 5196ac3 + working tree | 0 | 0 (4 excluded) | **R1/R6 are a 47 pF capacitor (High, BOM)** |
+| DIU | rev C (e3da051 + working tree) | 0 (2 excluded) | 0 (8 excluded); 2 parity warnings (U2, PCB not synced) | Sync the PCB. U2 MPN field. |
+| DII | rev B (5196ac3 + working tree) | 0 | 0 (4 excluded) | U2 MPN field |
 | MCU7 | rev B working tree (a0fd6bd, unchanged) | 0 (5 excluded) | **2 unconnected, 2 dangling vias** | **VREG_FB not routed (High). R2–R4 are 0 Ω (High).** |
-| Colibri 8 | rev C (branch `rev-c`, a532e6d + working tree) | 0 | 0 (6 courtyard overlaps excluded) | D2 has no BOM data. **Watchdog: review and probably redesign.** |
-| TRIAC1 | rev C (16bd4cf, production files) | 0 | 0; 16 parity warnings (PCB not synced) | PCA9536 source current (decision). Sync the PCB. |
-| Pt1000 | rev C (810568e + working tree) | 0 (1 excluded) | 0; 8 parity warnings (PCB not synced) | U4/U5 value field. Sync the PCB. |
-| AQV | rev C (43f0d07 + working tree) | 0 (2 excluded) | 0; 8 parity warnings (PCB not synced) | Sync the PCB. BOM fields. |
-| PID1 | rev C (5c69d4f + working tree) | 0 | 0; 5 parity warnings (PCB not synced) | U4 BOM data. Sync the PCB. |
-| RS485I | 3991489 + working tree | **1 error** (stray power symbol) | 0 (4 excluded) | Delete the stray GND symbol |
-| RS485U | af93110 + working tree | **1 error** (stray power symbol) | 0 (8 excluded) | Delete the stray +3V3 symbol. U3 BOM data. |
+| Colibri 8 | rev C (branch `rev-c`, a532e6d + working tree) | 0 | 0 (6 courtyard overlaps excluded); 1 parity warning (D2 MF) | **Watchdog: review and probably redesign.** Sync the PCB. |
+| TRIAC1 | rev C (16bd4cf + working tree PCB) | 0 | 0 | PCA9536 source current (decision). Regenerate production files. |
+| Pt1000 | rev C (810568e + working tree) | 0 (1 excluded) | 0 | none |
+| AQV | rev C (43f0d07 + working tree) | 0 (1 excluded) | 0 | BOM fields (U1–U3 MPN) |
+| PID1 | rev C (5c69d4f + working tree) | 0 | 0 | U4 MPN field. Check the new LQFP-32 layout. |
+| RS485I | rev A (3991489 + working tree) | **1 error** (stray power symbol) | 0 (4 excluded) | Delete the stray GND symbol. U3 MPN field. |
+| RS485U | rev B (af93110 + working tree) | **1 error** (stray power symbol) | 0 (8 excluded) | Delete the stray +3V3 symbol. U3 MPN field. |
 | FET | rev C (8360657, unchanged) | 0 (8 excluded) | 0 (8 excluded) | U1 BOM data. Site text. |
 | AIV | rev C (d551231, unchanged) | 0 | 0 | D3/D4 BOM data |
 | AIC | rev C (e42b54e, unchanged) | 0 | 0 | (open from 2026-12-04) |
@@ -62,11 +70,13 @@ was not updated from the schematic (F8) after the last schematic edits.
 | MCU6 | rev A+ (a427fb1, unchanged) | 0 (2 excluded) | 0 (4 excluded) | HSE load capacitors |
 | DP1 | rev B (178feef, unchanged) | 2 warnings (library) | 3 warnings (footprint differs from library) | Library housekeeping only |
 | Pt100 | rev A (working tree, unchanged; not in the shop) | 0 | 0 | none |
-| Comm Ethernet | rev A (2511695, unchanged) | 0 | 0 | GNDA/GND join (open) |
+| Comm Ethernet | rev A (2511695 + working tree) | 0 | 0 | none |
 
 ## Cross-module
 
-- **New (12-07). (High, BOM) LCSC C1671 is a 47 pF capacitor, not a 470 Ω resistor.**
+- **Fixed (12-07, second re-check). (High, BOM) LCSC C1671 is a 47 pF capacitor, not a 470 Ω resistor.**
+  - DIU R1/R6/R11/R16 and DII R1/R4 (R6 was renumbered R4) are now 470 Ω, C23179 (0603WAF4700T5E). The rest of this
+    item is kept for the old production BOMs.
   - C1671 is Samsung CL10C470JB8NNNC, 47 pF C0G 0603. The "470" in that part number is the capacitance code. DII
     even carries that MPN in the resistor's MPN field.
   - It is used as the 470 Ω LED series resistor on:
@@ -111,10 +121,20 @@ was not updated from the schematic (F8) after the last schematic edits.
   - **DIU Q2/Q4/Q6/Q8:** the gate comes from the field terminal through 10k/10k. With 24 V wired to an input by
     mistake, the gate sees 12 V, which is the AO3400A's VGS limit (±12 V). The 2N7002 is rated ±20 V. With the contact
     open, the gate sees 13.5 V / 3 ≈ 4.5 V, so a 2N7002 switches fully.
-- **New (12-07). (BOM) STM32C071 part numbers.**
-  - DII and DIU use C42116633 (STM32C071KBT6). RS485I uses C41537403 (STM32C071KBT6N).
-  - RS485U U3 (LQFP-32) and PID1 U4 (QFN-32) have none.
-  - Pick one LQFP part for all the LQFP boards, and give PID1 its QFN equivalent.
+- **Updated (12-07, second re-check). (BOM) STM32C071 variant: the MPN fields contradict the LCSC numbers.**
+  - All five STM32C071 modules (PID1, DIU, DII, RS485I, RS485U) now use the LQFP-32 "KBTxN" symbol. Pin 20 is
+    **VDDIO2** and is tied to +3V3. PID1 moved from UFQFPN-32 to LQFP-32 to match. All other PID1 pins kept their nets,
+    and the exposed pad (pin 33) went away.
+  - From the STM32C071 datasheet: on the **N** variant (STM32C071KxTxN) pin 20 is VDDIO2, the supply for some I/Os and
+    for USB. On the plain variant, pin 20 is PC6, and VDDIO2 is joined to VDD inside the package.
+  - LCSC numbers, checked on the LCSC pages:
+    - **C41537403 = STM32C071KBT6N.** Used on PID1, DIU, RS485I and RS485U, but their MPN fields say STM32C071KBT6.
+    - **C42116633 = STM32C071KBT6 (no N).** Used on DII, but its MPN field says STM32C071KBT6N.
+  - Either part works on this footprint:
+    - the N part needs pin 20 powered, and it is;
+    - on the plain part, +3V3 lands on PC6. That is harmless as long as firmware never drives PC6 as an output.
+  - Make the MPN match the LCSC number on each board. Preferably use one variant everywhere: the N part, which matches
+    the symbol. Check LCSC stock before ordering.
 - **(BOM) M24M01-R is NRND at ST**, and it is the identity EEPROM on every module and on the carrier. It still works and
   is still stocked. Choose a pin- and address-compatible successor once, for all boards, before stock becomes a
   problem.
@@ -132,11 +152,14 @@ Changes since e3da051:
 - R21, the NRST pull-up, is removed.
 
 Findings:
-- **(High, BOM) R1/R6/R11/R16 (470 Ω, LED series) carry C1671, a 47 pF capacitor.** Use C23179. See Cross-module.
+- **Fixed (12-07, second re-check).** R1/R6/R11/R16 (470 Ω, LED series) are now C23179. They were C1671, a 47 pF
+  capacitor.
+- (BOM) U2 is now C41537403 (STM32C071KBT6N), but its MPN field says STM32C071KBT6. See Cross-module.
+- (BOM) PCB not synced: U2's value and LCSC number in the PCB are still the old ones (C42116633).
 - (Info) The input circuit is unchanged: 10 k from +12V to the terminal, then 10k/10k to the 2N7002 gate.
   - On the 13.5 V rail, an open contact gives about 4.5 V at the gate.
   - A closed contact draws 1.35 mA wetting current (1.2 mA on a rev B carrier).
-- ERC: 2 pin-to-pin warnings, excluded. DRC: 8 copper-edge clearances, excluded. Parity is OK.
+- ERC: 2 pin-to-pin warnings, excluded. DRC: 8 copper-edge clearances, excluded.
 
 ## Colibri DII (working tree)
 
@@ -147,8 +170,9 @@ Changes since 5196ac3:
 - U2 now has LCSC C42116633.
 
 Findings:
-- **(High, BOM) R1/R6 (470 Ω, D1/D2 series) carry C1671.** The MPN field now reads CL10C470JB8NNNC, the 47 pF
-  capacitor. Use C23179 / 0603WAF4700T5E.
+- **Fixed (12-07, second re-check).** R1 and R4 (R6 renumbered; the nets are unchanged) are now 470 Ω, C23179. They
+  were C1671, a 47 pF capacitor.
+- (BOM) U2 is C42116633 (STM32C071KBT6, no N), but its MPN field says STM32C071KBT6N. See Cross-module.
 - (Info) The working tree deletes `rev_B/` ERC/DRC report files (`git status`: D). Intended?
 - ERC is 0. DRC: 4 copper-edge clearances, excluded. Parity is OK.
 
@@ -160,7 +184,8 @@ The only change is that the NRST pull-up is removed (RS485I R4, RS485U R10).
   - RS485I: a GND symbol, `#PWR03`, at (218.44, 20.32) mm.
   - RS485U: a +3V3 symbol at (143.51, 68.58) mm.
   - Both are "Input Power pin not driven". The committed versions have no ERC error. Delete the stray symbols.
-- (BOM) RS485U U3 STM32C071 has no LCSC or MPN. See Cross-module.
+- Second re-check: both U3s now use the plain LQFP-32 footprint and LCSC C41537403 (STM32C071KBT6N). Their MPN fields
+  say STM32C071KBT6. See Cross-module. The stray power symbols are still there.
 - DRC: hole clearances, excluded. Parity is OK.
 
 ## Colibri TRIAC1 rev C: back to an ordinary triac (Z0107MN)
@@ -205,24 +230,19 @@ Open items:
   - At 500 mA per output: 0.5 A per G contact and 0.25 A per terminal contact. At the Z0107's 1 A rating it would be
     1 A per G contact.
   - Publish 500 mA, or connect the third terminal contacts and recheck.
-- **(BOM) PCB not synced.** Parity reports:
-  - the R3/R4/R6/R8 values ("220R" in the schematic);
-  - the missing MF field on R3/R4/R6/R8;
-  - the old Yageo MPNs on R9–R16.
-
-  The `rev_C` BOM was regenerated with Z0107MN, but update the PCB from the schematic so the fab drawings and any
-  BOM generated from the PCB agree.
-- **(Site)**
-  - The page says "Z0103MN".
-  - State the current rating and a minimum load, for example 10 mA RMS at 24 VAC for a cabinet at 0 °C or above.
+- **Fixed (12-07, second re-check). PCB synced.** The working-tree PCB now matches the schematic, with DRC parity
+  clean. The committed `rev_C` production files (16bd4cf) predate this sync: regenerate them.
+- **Fixed (12-07). (Site)** The shop JSON and the wiki page (Colibri_TRIAC1) now say Z0107MN, 500 mA max, and a
+  minimum load of about 10 mA. The wiki also has small-load and rectifier-input notes, and the rev C schematic and
+  renders were re-uploaded. The shop's render images in `site_cm` are still the December 2025 ones.
 
 ## Colibri Pt1000 rev C (working tree)
 
 - **Fixed (12-07). U4/U5 footprint.** It is now SOT-353 / SC-70-5, matching LCSC C7840 (SN74LVC1G32**DCK**R). The
   pinout is the same as the SOT-23-5 version.
-- (BOM) The value field still says "74AHCT1G32". Change it to 74LVC1G32.
+- **Fixed (12-07, second re-check).** The value field is now 74LVC1G32.
 - **Fixed (12-07).** The passives now have MF/MPN in the schematic.
-- (BOM) PCB not synced: parity reports the MF field missing on C1–C5 and C7–C9.
+- **Fixed (12-07, second re-check).** The PCB is updated from the schematic, with DRC parity clean.
 - (Info) The 2-wire measurement, Rref 3.9 k 0.1 %, CS decode and TVS are unchanged and fine. Cable resistance adds
   about 0.26 °C per ohm.
 
@@ -275,7 +295,8 @@ Changes since a532e6d, all verified:
 - **Q24 is AO3400A.** Q22/Q23 stay 2N7002, which is correct; see Cross-module.
 
 Findings:
-1. **New (12-07). (BOM) D2 SMAJ40CA has no LCSC, MPN or manufacturer.** The SSR uses Littelfuse SMAJ40CA, C223989.
+1. **Fixed (12-07, second re-check). (BOM) D2 SMAJ40CA** now has Littelfuse SMAJ40CA, C223989. The PCB still lacks the
+   MF field (parity warning); update the PCB from the schematic.
 2. **(Info)** U2 (MCP1792, 55 V max) remains the lowest-rated part on Vin. Positive surges after D1 are absorbed
    mostly by the 2.7 mF bulk capacitance, about +6 V for a 0.5 kV / 2 Ω line-to-line surge. At 1 kV the margin to
    55 V is gone. If more margin is wanted, use a higher-voltage regulator for U2.
@@ -379,7 +400,8 @@ Findings:
   by 0.43 V, which is enough but not generous. SDA/SCL stay within VDD + 0.3 V.
 - **(BOM)**
   - U1/U2 (MCP4725A0) and U3 (LM358, C7950) have no MPN or manufacturer.
-  - PCB not synced: the PCB still has `" C15849"` / `" C144198"` with the leading space (C1, C2, C4–C7, U1, U2).
+  - **Fixed (12-07, second re-check).** The PCB is updated from the schematic, so the leading spaces are gone there
+    too.
 - **(Site)**
   - The page says "Reference: Slot +3.3V supply" and "about 3.1 mV" resolution. Now it is REF3040 4.096 V and
     2.56 mV.
@@ -394,8 +416,13 @@ Findings:
 - (Info) Output read-back: d_term → 30k/10k → PA2 (÷4). This lets the firmware see whether the output reaches its
   set value.
 - (Low) U6B (the unused LM358 half) still has both inputs on GND and its output open.
-- (BOM) U4 STM32C071KBUx still has no LCSC or MPN.
-- (BOM) PCB not synced: the leading space is still on C4, C5, C7, C11 and U3 in the PCB.
+- **Changed (12-07, second re-check). U4 is now STM32C071KBT6N in LQFP-32** (was UFQFPN-32 with no BOM data), LCSC
+  C41537403.
+  - Pin functions are identical, pin 20 = VDDIO2 = +3V3, and there is no exposed pad any more.
+  - DRC is clean (0 unconnected, parity OK), so the larger package is placed and routed. Check the layout visually
+    around the MCU, since it was redone.
+  - The MPN field says STM32C071KBT6. See Cross-module.
+- **Fixed (12-07, second re-check).** The PCB is updated from the schematic.
 
 ## Colibri AIV rev C (unchanged)
 
@@ -487,12 +514,12 @@ Fixed on 12-06:
 - (Info) For 2-wire, a and b must be joined at the terminals; no jumper does it.
 - (BOM) JP1/JP2 have no BOM data, which is correct for solder jumpers.
 
-## Colibri Comm Ethernet rev A (unchanged since 2026-09-03)
+## Colibri Comm Ethernet rev A (working tree)
 
-- **(Medium, open) GNDA has no connection to GND on the board.**
-  - GNDA is a separate net and copper island: W5500 AGND pins, VDDA decoupling, EXRES1, the centre-tap capacitors and
-    the RJ45 shield.
-  - It reaches GND only through the W5500 die. Join them with a net tie under the W5500, or make it one GND net.
+- **Fixed (12-07, second re-check). GNDA is joined to GNDD (the slot ground) by NT1, a 0.5 mm net tie.**
+  - Before, GNDA reached ground only through the W5500 die.
+  - DRC and parity are clean. Check that NT1 sits under or next to the W5500's ground pins, so that return currents do
+    not cross the split.
 - Chip-select decode is consistent with the rev C carrier (see Colibri 8).
 
 ## Sources
@@ -518,3 +545,7 @@ Fixed on 12-06:
 - LCSC C13738 (X322516MLB4SI, 9 pF): <https://www.lcsc.com/product-detail/C13738.html>
 - LCSC C13832 (CL31B105KCHNNNE): <https://www.lcsc.com/product-detail/C13832.html>
 - LCSC C178552 (EEEFK1J681AM): <https://www.lcsc.com/product-detail/C178552.html>
+- ST STM32C071KB datasheet (VDDIO2 on the N variants): <https://www.st.com/resource/en/datasheet/stm32c071kb.pdf>
+- LCSC C41537403 (STM32C071KBT6N): <https://www.lcsc.com/product-detail/C41537403.html>
+- LCSC C42116633 (STM32C071KBT6): <https://www.lcsc.com/product-detail/C42116633.html>
+- LCSC C223989 (SMAJ40CA, Littelfuse), used on SSR and Colibri 8 D2
