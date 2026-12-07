@@ -152,3 +152,16 @@ Redesign in the working tree (uncommitted, not fabricated): TCA6408A + DMN10H220
 - (OK) pin_to_pin: U5 ~WP and ~HOLD on +3V3 (a PWR_FLAG on the same net) — harmless.
 - Carrier EEPROM U4 E1=+3V3, E2=GND → 0x52/0x53 as planned. Rev B errata are on the wiki page.
 - (Site) The JSON still had rev A's "Isolated RS-485 interface"; replaced with the rev B features.
+
+## Colibri Comm Ethernet rev A — ERC and DRC clean
+- (Medium) GNDA has no connection to GNDD: GNDA (W5500 AGND pins 3/9/14/16/19/48, the VDDA decoupling, the EXRES1
+  resistor R1, the centre-tap capacitors C17/C18 and the RJ45 shield) is its own net and its own copper island
+  (F.Cu and B.Cu zones), with no net tie, 0 Ω or shared zone to GNDD (the In2.Cu plane). The LQFP-48 has no exposed
+  pad, so AGND reaches GND only through the W5500 die. WIZnet's reference design joins AGND and GND. ERC/DRC cannot
+  see it because they are two different nets. The bench module works, but analog return currents and ESD on the
+  RJ45 shield have no low-impedance path to board ground. Join them (a net tie under the W5500, or one GND net).
+- (OK) ~SCS = OR(~SPICS0, ~SPICS1, ~SPICS2) through the 74LVC1G332: the F1 conflict with the rev B carrier flash is
+  known (colibri_carrier_noflash); rev C decodes the flash with ~SPICS2 inverted.
+- (OK) PMODE[2:0] = 111 (auto-negotiation, all capabilities); 12.4 kΩ EXRES1; 49.9 Ω terminations and 3.3 Ω series per
+  WIZnet's reference; RJ45 LEDs on LINKLED/ACTLED through 1.5 kΩ to 3.3 V; DUPLED and SPDLED unused.
+- (OK) M24M01-R E1 = E2 = 0 → 0x50/0x51, ~WC tied low (writable).
