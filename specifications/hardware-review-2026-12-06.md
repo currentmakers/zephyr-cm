@@ -78,7 +78,7 @@ was not updated from the schematic (F8) after the last schematic edits.
 | Module | Revision checked | ERC | DRC | Must fix before the next order |
 |--------|------------------|-----|-----|--------------------------------|
 | AIC | rev C (e42b54e + working tree) | 0 | 0 | none |
-| Colibri 8 | rev C (branch `rev-c`, a532e6d + working tree) | 0 | 0 (6 courtyard overlaps excluded) | **Watchdog: review and probably redesign.** |
+| Colibri 8 | rev C (branch `rev-c`, a532e6d + working tree) | 0 | 0 (6 courtyard overlaps excluded) | none |
 | TRIAC1 | rev C (16bd4cf + working tree) | 0 | 0 | Regenerate production files. |
 | DII | rev B (5196ac3 + working tree) | 0 | 0 (4 excluded) | none |
 | RS485I | rev A (3991489 + working tree) | 0 | 0 (4 excluded) | none |
@@ -347,24 +347,26 @@ Changes since a532e6d, all verified:
 Findings:
 1. **Fixed (12-07, second re-check). (BOM) D2 SMAJ40CA** now has Littelfuse SMAJ40CA, C223989. The PCB still lacks the
    MF field (parity warning); update the PCB from the schematic. **Third re-check:** the PCB is updated too.
-2. **(Info)** U2 (MCP1792, 55 V max) remains the lowest-rated part on Vin. Positive surges after D1 are absorbed
-   mostly by the 2.7 mF bulk capacitance, about +6 V for a 0.5 kV / 2 Ω line-to-line surge. At 1 kV the margin to
-   55 V is gone. If more margin is wanted, use a higher-voltage regulator for U2.
+2. **(Info, corrected 12-08)** U2 (MCP1792) is rated for 55 V operation and 70 V absolute maximum (transients). Positive
+   surges after D1 are absorbed mostly by the 2.7 mF bulk capacitance, about +6 V for a 0.5 kV / 2 Ω line-to-line surge.
 3. **(Docs)**
    - The net is still named "+12V".
    - The shop pages and `hardware-reference.md` say 12 V. Rev B carriers stay at 12.05 V.
-4. **(Open, plan)** These items in `carrier-rev-c-validation.md` §4 are still open:
-   - **#8:** footprints for SPI series termination near X0 and DNP I2C pull-ups. None are present.
-   - **#9:** check the J4 footprint (JAE DX07S024WJ3R400) against JAE's drawing.
-   - **#10:** HDC2010 placement and thermal separation from U2/U9.
-5. **(Check) R84, the ~WD_ENABLE pull-up, is fed from U2's watchdog-only 3.3 V.**
-   - U7 P20 drives the same line from main +3V3. While main 3V3 is off during a watchdog power cycle, R84 pushes up
-     to 0.33 mA into an unpowered U7 pin.
-   - Confirm that the TCA6424A tolerates this. If it does not, add a series resistor or a diode.
-6. **(Check) Bulk capacitors.**
-   - The board has 4× 680 µF/63 V Panasonic EEEFK1J681AM (C178552).
-   - The footprint is `CP_Elec_18x17.5`, while LCSC lists the part as 18 × 16.5 mm; check that it fits.
-   - I did not find the datasheet ripple rating. The load is about 0.4 A rms per capacitor at 15 W.
+4. **Closed (12-08).** The last open items of `carrier-rev-c-validation.md` §4:
+   - **#8: fixed (12-08, working tree).** 22 Ω (C23345) in series with SCLK (R14) and MOSI (R17), after about 27 mm of track
+     from X0. That is short compared with the edges (about 0.4 ns there and back). If the bus still rings, lower the MCU
+     pin speed. No DNP I2C pull-ups: R42/R43 and R58/R59 (3k9) are fitted.
+   - **#9: checked (12-08).** All J4 pads, holes and positions are identical to KiCad's own footprint for the JAE
+     DX07S024WJ3R400. JAE's drawing itself could not be downloaded.
+   - **#10: checked (12-08).** The HDC2010 is 67 mm from U9 and 150 mm from U2. The nearest heat source is the 3.3 V buck
+     (U8, 22 mm; L1, 24 mm). Compare its reading with a reference thermometer on the first board.
+5. **Fixed (12-08, working tree). R84, the ~WD_ENABLE pull-up,** is now fed from +3V3 instead of U2's watchdog-only 3.3 V, so
+   it no longer feeds the unpowered U7 during a power cycle.
+6. **Checked (12-08). Bulk capacitors: fine.** 4× 680 µF/63 V Panasonic EEEFK1J681AM (C178552), size K16.
+   - The body is 18 mm in diameter and 16.5 mm high on a 19 mm base. Its terminals lie within the pads of `CP_Elec_18x17.5`;
+     the 17.5 is only the height.
+   - Ripple rating: 1690 mA at 100 kHz, × 0.75 at 120 Hz = about 1.27 A, somewhat less at 50 Hz. The load is about 0.4 A
+     rms per capacitor at 15 W.
 7. **(Docs)**
    - `hardware-reference.md` line 151 names an AP7387-50 (5 V) for the watchdog supply. The schematic has U2
      MCP1792-3302 (3.3 V).
@@ -375,16 +377,47 @@ Findings:
 9. **(Info) Live SPI lines into unpowered slots.** SCLK/MOSI (shared) and the I2C lines (behind the mux) reach
    unpowered slots, which can back-power modules through their ESD diodes. The slot bleeders R128–R134 limit how far
    the rail rises. Keep this in mind if a module draws power from the bus while it is off.
-10. **New (12-07). (Open, decision) The watchdog circuit needs a review and probably a redesign.** The designer
-    noted this on 2026-12-07. The circuit as it stands:
-    - U10 STWD100NYWY3F, supplied from U2 (MCP1792-3302, a watchdog-only 3.3 V from Vin);
-    - WDI = WD_KICK, ~EN = ~WD_ENABLE (R84 pull-up from U2's 3.3 V, driven by U7 P20 from main +3V3);
-    - WDO → Q24 (AO3400A) → Q23 (2N7002) → U9 EN, so a timeout cuts the 5 V buck and power-cycles the board;
-    - SW2 also pulls U9 EN low.
+10. **Watchdog, reviewed 12-08. Two faults, both fixed in the schematic and PCB (working tree).**
+    - The circuit: U10 STWD100NYWY3F, supplied from U2. WDI = WD_KICK (MCU AUX2), ~EN = ~WD_ENABLE (U7 P20).
+      WDO → Q24 → Q23 → U9 EN, so a timeout cuts the 5 V buck. SW2 also pulls U9 EN low. The polarity is correct.
+    - **(High) U9 EN is overdriven, also on rev B.** R78 (10 k) goes from Vin to EN. The TPS54560's EN clamp (5.8 V) may
+      sink at most 150 µA, and EN's absolute maximum is 8.4 V. R78 can supply 1.8 mA at 24 V and 3.6 mA at 42 V.
+      Fix: 470 k, which gives 43 µA at 24 V and 82 µA at 42 V. On rev B it is a one-resistor rework, postponed until the
+      lab equipment has arrived.
+    - **(High) The power cycle can end itself early.** When 3V3 falls, the MCU resets and ~IO_RESET goes low (10 k
+      pull-down on the MCU module). U7 then releases P20, and R84 pulls ~EN up. The STWD100 ends its WDO pulse when ~EN
+      goes high (10 µs minimum instead of 210 ms), so U9 can restart before the rails have discharged.
+    - **Fixed (12-08, working tree), verified in the netlist and PCB:** R8 = 470 k (replaces R78), Q23 AO3400A, D3 1N4148W,
+      C2 1 µF, R9 470 k, C3 10 µF, R10 220 Ω, R84 to +3V3, the bleeders R11 (+5V) and R12 (+3V3), and R13 10 k (0402,
+      C25744) from WD_KICK to GND. Parity is clean and nothing is unrouted.
+    - **Fixed (12-08, working tree). C4** (100 nF, C14663) from U9 EN to GND, about 5 mm from U9. With 470 k, EN is a
+      high-impedance net on a long track to Q23 and SW2, and C4 keeps noise and ESD dips off it.
+    - **The change:**
 
-    Related points already in this review: item 2 (U2 55 V rating), item 5 (R84 back-feed into an unpowered U7) and
-    item 7 (`hardware-reference.md` names the wrong watchdog regulator). Cover these in the redesign. Also define
-    the power-cycle timing and how firmware enables and kicks the watchdog.
+      | Part | Change |
+      |---|---|
+      | R78 | 10 k → 470 k (C23178) |
+      | Q23 | 2N7002 → AO3400A (C20917). Its narrower VGS(th) sets the off-time. Only with R78 = 470 k. |
+      | new diode | 1N4148W (C81598): anode on Q24 drain/R94, cathode on Q23 gate (splits the present net) |
+      | new C, R | 1 µF (C15849) and 470 k (C23178), both from Q23 gate to GND |
+      | R84 | supply end moves from U10 VCC to +3V3 |
+      | new C | 10 µF (C19702) from U10 ~EN to GND |
+      | new R | 220 Ω (C22962) between U7 P20 and U10 ~EN (R84 and the capacitor on the U10 side) |
+      | new R | 1 k (C21190) from +3V3 to GND and from +5V to GND, to discharge the rails |
+      | new R | 10 k (C25804) from WD_KICK to GND (WDI must not float) |
+
+    - **Calculated timing:** after WDO ends, Q23 holds the buck off for another 0.45 s typical (0.24–0.75 s over
+      AO3400A VGS(th) 0.65–1.45 V and capacitor tolerance), so about 0.65 s in total. The 10 µF keeps ~EN low for at
+      least 28 ms, long enough to charge the 1 µF.
+    - **No restart loop:** after WDO ends, ~EN must be high within tWD (1.12 s min). Worst case is about 0.75 s + 0.23 s,
+      plus a few ms for the supplies to start.
+    - **Firmware:** the watchdog is off after every MCU reset or power-up. Firmware arms it by driving P20 low after boot,
+      then toggles AUX2 at least every 0.5 s (tWD 1.12–2.24 s). A hang during boot is not covered; use the MCU's internal
+      watchdog for that.
+    - **Verify on the first rev C board:** EN voltage at maximum Vin, +3V3 and +5V during the off-time, and the off-time.
+
+11. **Fixed (12-08, working tree). D1 and the DIN-rail adapter screws.** D1 had been moved to between two DRA1 holes. It is
+    now below the adapter, with its body about 4.8 mm from the centre of the lowest hole.
 
 Checked and fine:
 - G0 = GND through R7 (0 Ω 2512).
