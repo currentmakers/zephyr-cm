@@ -79,7 +79,7 @@ was not updated from the schematic (F8) after the last schematic edits.
 |--------|------------------|-----|-----|--------------------------------|
 | AIC | rev C (e42b54e + working tree) | 0 | 0 | none |
 | Colibri 8 | rev C (branch `rev-c`, a532e6d + working tree) | 0 | 0 (6 courtyard overlaps excluded) | none |
-| TRIAC1 | rev C (16bd4cf + working tree) | 0 | 0 | Regenerate production files. |
+| TRIAC1 | rev C (16bd4cf + working tree) | 0 | 0 | none |
 | DII | rev B (5196ac3 + working tree) | 0 | 0 (4 excluded) | none |
 | RS485I | rev A (3991489 + working tree) | 0 | 0 (4 excluded) | none |
 | DIU | rev C (e3da051 + working tree) | 0 (2 excluded) | 0 (8 excluded) | none (ESD test on a prototype) |
@@ -94,7 +94,30 @@ was not updated from the schematic (F8) after the last schematic edits.
 | MCU2 | rev C (d972fbf + working tree) | 0 (3 excluded) | 0 (4 excluded) | none |
 | MCU6 | rev B (a427fb1 + working tree) | 0 (2 excluded) | 0 (4 excluded) | none |
 | Pt100 | rev A (working tree; not in the shop) | 0 | 0 | none |
-| Comm Ethernet | rev A (2511695 + working tree) | 0 | 0 | none |
+| Comm Ethernet | rev B (2511695 + working tree) | 0 | 0 | Check the board thickness (see below). |
+
+## Released for production (2026-12-08)
+
+The production files of all 18 boards were regenerated from the reviewed files, checked and pushed. For each board, the tag
+and `master` point to the same commit. The copper gerbers of the six boards that had outdated zone fills (AIV, Colibri 8,
+MCU6, RS485U, SSR, TRIAC1) match a fresh refill.
+
+| Board | Tag | Commit | Board | Tag | Commit |
+|---|---|---|---|---|---|
+| Colibri 8 | `rev_C` | `5ba04d8` | MCU2 | `rev_C` | `62903f5` |
+| AIC | `rev_C` | `efc9128` | MCU6 | `rev_B` | `54fb3b2` |
+| AIV | `rev_C` | `5df431a` | PID1 | `rev_C` | `0874ca6` |
+| AQV | `rev_C` | `5cf84e3` | Pt100 | `rev_A` | `1c88708` |
+| Comm Ethernet | `rev_B` | `99f37aa` | Pt1000 | `rev_C` | `3a1a878` |
+| DII | `rev_B` | `08e3620` | RS485I | `rev_A` | `df2f9a5` |
+| DIO1 | `rev_C` | `6ffcd6d` | RS485U | `rev_B` | `c646fd1` |
+| DIU | `rev_C` | `a3014ed` | SSR | `rev_C` | `577e194` |
+| FET | `rev_C` | `535dba2` | TRIAC1 | `rev_C` | `0168c63` |
+
+- **Open, check before ordering: Comm Ethernet board thickness.** Its PCB setup, `prodspec.csv` and gerber job file say
+  1.6 mm. Every other module is 0.8 mm, which the M.2 edge connector needs.
+- Comm Ethernet is now rev B. The sections below call it rev A because that was the revision in the file when it was
+  reviewed.
 
 ## Cross-module
 
@@ -299,7 +322,7 @@ Open items:
   - Corrected 12-08: the G contacts are the limit, so connecting the third terminal contacts (pins 41/47/49/55) would
     not allow more.
 - **Fixed (12-07, second re-check). PCB synced.** The working-tree PCB now matches the schematic, with DRC parity
-  clean. The committed `rev_C` production files (16bd4cf) predate this sync and the 12-08 changes: regenerate them.
+  clean. The production files were regenerated on 12-08.
 - **Fixed (12-07). (Site)** The shop JSON and the wiki page (Colibri_TRIAC1) now say Z0107MN, 500 mA max, and a
   minimum load of about 10 mA. The wiki also has small-load and rectifier-input notes, and the rev C schematic and
   renders were re-uploaded. The shop's render images in `site_cm` are still the December 2025 ones.
@@ -368,8 +391,7 @@ Findings:
    - Ripple rating: 1690 mA at 100 kHz, × 0.75 at 120 Hz = about 1.27 A, somewhat less at 50 Hz. The load is about 0.4 A
      rms per capacitor at 15 W.
 7. **(Docs)**
-   - `hardware-reference.md` line 151 names an AP7387-50 (5 V) for the watchdog supply. The schematic has U2
-     MCP1792-3302 (3.3 V).
+   - Fixed (12-08): `hardware-reference.md` §3a now has the MCP1792-3302 (3.3 V) watchdog supply. The AP7387-50 is rev B.
    - `carrier-rev-c-validation.md` §4.1 still sizes the bulk capacitors as 2× 910 µF.
 8. **(Library)** cmlib `Colibri_IO_Slot` (10× GND) and `Colibri_MCU_Slot` (+3V3 pins 4/72) still have hidden
    power-input pins. Make them Passive, as was done for `Colibri_Comm_Slot`. The rule is that a hidden power-input pin

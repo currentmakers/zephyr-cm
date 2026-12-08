@@ -50,7 +50,7 @@ kicad-cli sch export netlist --format kicadxml -o out.xml ~/dev/currentmakers/co
 
 In `~/dev/currentmakers/colibri_8/`:
 - Rev B as manufactured is commit `78a1a61` ("Rev B is ready"). Export it with `git archive`.
-- Rev C is the `rev-c` branch.
+- Rev C is tag `rev_C` on `master`, released 2026-12-08 and not built yet.
 
 ## Conventions
 

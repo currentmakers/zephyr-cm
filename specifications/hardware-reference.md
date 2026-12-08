@@ -3,8 +3,10 @@
 Extracted from the KiCad netlists on 2026-11-29. The connector pin numbers are M.2 Key E edge pins. Colibri uses
 the M.2 Key E edge but **not** the M.2 signal assignment, so never plug a Colibri module into other M.2 hardware.
 
-Sources: `colibri_mcu2` (rev C), `colibri_mcu6` (rev A), `colibri_mcu7` (rev A),
-`colibri_8` @ `78a1a61` (rev B), `colibri_comm_ethernet` (rev A).
+Sources: `colibri_mcu2` (rev C), `colibri_mcu6` (rev A and B), `colibri_mcu7` (rev A),
+`colibri_8` @ `78a1a61` (rev B) and @ `rev_C`, `colibri_comm_ethernet` (rev A and B).
+
+Updated 2026-12-08 from the released netlists: section 3a (rev C), MCU6 rev B and Comm Ethernet rev B.
 
 ## 1. MCU module connector
 
@@ -58,8 +60,8 @@ the native function for that pin (SPI1, I2C0, UART0, UART1), so no PIO is needed
 | W25Q128JVSIQ 16 MB NOR | SPI1 (shared with carrier bus), ~CS = **PB2**, ~HOLD/~RESET = **PB0**, ~WP = **PB1** | The MCU's local storage, `/mcu` LittleFS. |
 | Dual LED (red/green) | **PB13**, **PB14**, active high | Green = PB14, red = PB13 (confirmed on MCU6). |
 | HSE | PH0/PH1, **16 MHz** | |
-| LSE 32.768 kHz | PC14/PC15 | **MCU2 only. MCU6 has no LSE**, so its RTC must run from LSI. |
-| Free pins | MCU2: PA0, PA1, PB4, PC0–PC3, PC8, PC10–PC12, PC13, PD2. MCU6: PA0, PA1, PB4, PB9, PC0, PC1, PC10–PC12, PC14, PC15, PD2 | Not used on the board (netlists, 2026-12-03). |
+| LSE 32.768 kHz | PC14/PC15 | MCU2, and MCU6 **from rev B**. MCU6 rev A has no LSE, so its RTC must run from LSI. |
+| Free pins | MCU2: PA0, PA1, PB4, PC0–PC3, PC8, PC10–PC12, PC13, PD2. MCU6: PA0, PA1, PB4, PB9, PC0, PC1, PC10–PC12, PD2, and on rev A also PC14, PC15 | Not used on the board (netlists, 2026-12-03). |
 
 ### MCU6 specific (STM32H735RGV6)
 
@@ -87,7 +89,7 @@ Changes from rev A, from a netlist diff of `58463d8` (rev A as fabricated) again
 
 | Area | Rev A | Rev B | Software impact |
 |------|-------|-------|-----------------|
-| Carrier EEPROM | M24M01 @0x50 on ch0 | **removed** (unintentional, to be restored in rev C) | carrier identity has no home (Q1) |
+| Carrier EEPROM | M24M01 @0x50 on ch0 | **removed** (unintentional, restored in rev C) | carrier identity has no home (Q1) |
 | RS-485 | isolated ISOW14x2 + IO8 terminal. As fabricated it sat on USART2 with DE/RE on AUX3/AUX4; the errata fix `aaf6597` moved it to USART1 with DE and /RE both on AUX4 | **removed**, moved to a comm module | Modbus pins in the runtime |
 | Comm slot X8 | — | new: SPI, ch0 I2C, USART1 (crossed), ~INT = AUX3, CTRL = AUX4, switched 3.3 V | new comm shield |
 | TCA6424A P00 / P10 | unconnected | comm slot power (via Q27 → Q25) / comm slot ~RESET | index 0 and 8 now mean the comm slot |
@@ -158,41 +160,55 @@ Zephyr index = `8*port + bit`.
 | USB | USB-C receptacle | USB_D± |
 | Slot I/O | 4 screw terminals per slot (a/b/c/d), with G, G0, +12 V, +5 V and 3.3 V on the slot connector | |
 
-## 3a. Colibri 8 rev C (schematic and layout in progress, not fabricated)
+## 3a. Colibri 8 rev C (released for production 2026-12-08, not built yet)
 
-Source: the `colibri_8` working-tree schematic as of 2026-11-30 (uncommitted). Only the differences from rev B are
-listed. Full status and rationale are in carrier-rev-c-validation.md §4.
+Source: the netlist of `colibri_8` tag `rev_C` (`5ba04d8`). Only the differences from rev B are listed.
 
 | Function | Rev B | Rev C |
 |----------|-------|-------|
-| AUX1 (connector pin 47) | ~WD_ENABLE | **`~SLOT_CS` = CS0**: input to the carrier-flash OR gate U3 and comm slot ~SPICS0 (X8.20). 10 k pull-up (R111). |
-| TCA6424A P20 (idx 16) | CS_EN0 | **~WD_ENABLE** (STWD100 ~EN, R84 pull-up, so disabled by default) |
+| AUX1 (connector pin 47) | ~WD_ENABLE | **`~SLOT_CS`**: input to the carrier-flash OR gate U3 and comm slot ~SPICS0 (X8.20). 10 k pull-up (R111). |
+| AUX2 (connector pin 20) | WD_KICK | WD_KICK, now with a 10 k pull-down (R13) |
+| TCA6424A P20 (idx 16) | CS_EN0 | **~WD_ENABLE** (STWD100 ~EN) through 220 Ω (R10), with 10 k to +3V3 (R84) and 10 µF (C3) on the STWD100 side, so disabled by default |
 | TCA6424A P21–P27 | CS_EN1–7, floating | CS_EN1–7 with 10 k pull-ups (R104–R110) |
-| TCA6424A P00 (comm power) | pull-up, Q27 → Q25, default **on** | **No comm power switch** (decided 2026-12-02): the comm slot X8 3.3 V is hard-wired to +3V3, the MOSFETs go, and P00 no longer controls anything. |
-| TCA6424A P01–P07 (slot power) | pull-ups, default on | pull-downs, active-high, default **off** |
-| TCA6424A P11–P17 (slot ~RESET) | floating | pull-downs, so slots are held in reset |
-| Carrier flash ~CS | `OR(CS_EN0, ~SPICS1, ~SPICS2)` | `OR(~SLOT_CS, ~SPICS1, NOT ~SPICS2)`: selected by AUX1 low + SPICS1 low + **SPICS2 high**. R95 pull-up on U5 /CS. /WP and /HOLD tied to 3V3. |
+| TCA6424A P00 (comm power) | pull-up, Q27 → Q25, default **on** | **not connected**: the comm slot X8 3.3 V is hard-wired to +3V3 |
+| TCA6424A P01–P07 (slot power) | pull-ups, default on | 10 k pull-downs, active high, default **off** |
+| TCA6424A P10 (comm ~RESET) | floating | 10 k pull-down (R126): the comm module is held in reset until firmware releases it |
+| TCA6424A P11–P17 (slot ~RESET) | floating | 10 k pull-downs (R97–R103): slots are held in reset. Enable PWR_Xn first, then release RST_Xn. |
+| Carrier flash ~CS | `OR(CS_EN0, ~SPICS1, ~SPICS2)` | `OR(~SLOT_CS, ~SPICS1, NOT ~SPICS2)` (U12, U3): selected by AUX1 low + SPICS1 low + **SPICS2 high**. Pull-ups on /CS (R95), /WP (R112) and /HOLD (R96). |
 | Comm slot (W5500) select | `OR(CS_EN0, ~SPICS1, ~SPICS2)`, same as the flash (F1) | `OR(~SLOT_CS, ~SPICS1, ~SPICS2)`: AUX1 low + both SPICS low. Never coincides with the flash. |
-| Carrier EEPROM | none | M24M01 (U4) on **ch0** (with the comm slot, U6, U7), E1 high, E2 low: **0x52/0x53** |
-| Slot I2C pull-ups (2026-12-02) | 3k9 to +3V3 | ch1–7: 3k9 to each slot's switched 3.3 V, so they vanish with slot power. ch0 (also TCA6424A U7 and HDC2010 U6): on +3V3 (R58/R59), which is also the comm slot's supply; R126/R127 go with the switched POWER_3V3. |
-| Slot rail bleeder (planned 2026-12-02) | none | 10 k from each switched I/O slot rail (X1–X7) to GND (0.33 mA); none on the comm slot. Sets a minimum slot **power-off time**: t = 10 kΩ × C_rail × ln(3.3 V / V_end); about 3.5 τ to reach 0.1 V. Example: 20 µF → τ = 0.2 s, off for at least 0.7 s. |
-| Watchdog supply | AP7387-50 (5 V) from Vin | **MCP1792-3302H/DB** (3.3 V, 55 V in) from Vin. The WDI kick on AUX2 is now at matching levels. |
-| Bulk caps | 4× 220 µF / 100 V | 2× 910 µF / 63 V, EMHS630ARA911MMN0S (C21, C22), on footprint `cmlib:CP_Elec_19x22` |
+| SPI series resistors | none | 22 Ω in SCLK (R14) and MOSI (R17), near X0 |
+| Carrier EEPROM | none | M24M01 (U4) on the **MCU's main I2C bus, in front of the TCA9548A** (not on ch0), E1 high, E2 low: **0x52/0x53** |
+| Slot I2C pull-ups | 3k9 to +3V3 | ch1–7: 3k9 to each slot's switched 3.3 V, so they vanish with slot power. Main bus (R42/R43) and ch0 (R58/R59): 3k9 to +3V3. |
+| Slot rail bleeder | none | 10 k from each switched 3.3 V slot rail (R128–R134). It sets a minimum slot **power-off time**: about 3.5 × 10 kΩ × C_rail to reach 0.1 V, e.g. 0.7 s for 20 µF. |
+| +12V slot rail | 12.05 V | **13.5 V** (R88 = 20k; 13.19–13.87 V). The net is still named +12V. |
+| Input protection | none | SMAJ40CA (D2) from G to G0, after the fuse. D1 is an SS5200C (200 V, 5 A). |
+| Bulk caps | 4× 220 µF / 100 V | 4× 680 µF / 63 V (C21, C22, C42, C43) |
+| Watchdog supply | AP7387-50 (5 V) from Vin | **MCP1792-3302** (U2, 3.3 V) from Vin. The WDI kick on AUX2 is at matching levels. |
+| Watchdog power cycle | WDO → Q24 → Q23 → U9 EN. R78 = 10 k from Vin overdrives the EN clamp. | R8 = 470 k and C4 = 100 nF at U9 EN. Q23 (AO3400A) is held on by D3, C2 (1 µF) and R9 (470 k). Calculated off-time about 0.65 s. R11/R12 (1 k) discharge +5V and +3V3. |
 | WS2812 D32 DIN pull-up (R75) | 10 k | 2.2 k |
 | USB-C | USB_C_Receptacle_USB2.0 | JAE DX07S024WJ3R400 (J4), shield to GND, no VBUS connection |
 
-## 4. Colibri Comm Ethernet rev A
+**Watchdog use on rev C:** it is off after every MCU reset or power-up. Arm it by driving P20 low after boot, then toggle
+AUX2 at least every 0.5 s (STWD100 timeout 1.12–2.24 s).
+
+**On-board slot connector pins that go nowhere on Colibri 8:** the I/O slots' UART (59/61), SWD (22/32) and TP1–TP5, and
+the comm slot's USB, SWD, USART2, BOOT0 and SLOT_AVAIL pins.
+
+## 4. Colibri Comm Ethernet rev A and rev B
+
+Rev B (released 2026-12-08, not built yet) has the same signals. It adds a net tie (NT1) that joins the analog ground
+to the slot ground.
 
 | Item | Detail |
 |------|--------|
 | Controller | WIZnet W5500, 25 MHz crystal, Pulse JXD6-0001NL MagJack |
 | SPI | SCLK/MOSI/MISO on comm slot pins 8/12/14 |
-| ~SCS | `OR(~SPICS0, ~SPICS1, ~SPICS2)` through 74LVC1G332. ~SPICS0 is TCA6424A P20 on the carrier. |
+| ~SCS | `OR(~SPICS0, ~SPICS1, ~SPICS2)` through 74LVC1G332. ~SPICS0 is TCA6424A P20 on a rev B carrier and MCU AUX1 on rev C. |
 | ~INT | comm slot pin 48, which is MCU AUX3 |
 | ~RST | comm slot pin 36, which is TCA6424A P10 |
 | EEPROM | M24M01-R on the slot I2C (ch0) @0x50/0x51. Holds the module identity in the standard Colibri EEPROM layout, and is a good place for the MAC address. |
 | Unused slot pins | CTRL (47), USART1, USB, SWD, BOOT0 |
-| Power | POWER_3V3 from the carrier, switched by TCA6424A P00 |
+| Power | POWER_3V3 from the carrier: switched by TCA6424A P00 on rev B, always on on rev C |
 
 ## 5. Colibri EEPROM layout (I/O and comm modules)
 
