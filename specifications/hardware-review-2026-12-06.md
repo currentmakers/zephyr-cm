@@ -94,7 +94,7 @@ was not updated from the schematic (F8) after the last schematic edits.
 | MCU2 | rev C (d972fbf + working tree) | 0 (3 excluded) | 0 (4 excluded) | none |
 | MCU6 | rev B (a427fb1 + working tree) | 0 (2 excluded) | 0 (4 excluded) | none |
 | Pt100 | rev A (working tree; not in the shop) | 0 | 0 | none |
-| Comm Ethernet | rev B (2511695 + working tree) | 0 | 0 | Check the board thickness (see below). |
+| Comm Ethernet | rev B (2511695 + working tree) | 0 | 0 | none (thickness corrected to 0.8 mm, see below) |
 
 ## Released for production (2026-12-08)
 
@@ -108,14 +108,15 @@ MCU6, RS485U, SSR, TRIAC1) match a fresh refill.
 | AIC | `rev_C` | `efc9128` | MCU6 | `rev_B` | `54fb3b2` |
 | AIV | `rev_C` | `5df431a` | PID1 | `rev_C` | `0874ca6` |
 | AQV | `rev_C` | `5cf84e3` | Pt100 | `rev_A` | `1c88708` |
-| Comm Ethernet | `rev_B` | `99f37aa` | Pt1000 | `rev_C` | `3a1a878` |
+| Comm Ethernet | `rev_B` | `326d411` | Pt1000 | `rev_C` | `3a1a878` |
 | DII | `rev_B` | `08e3620` | RS485I | `rev_A` | `df2f9a5` |
 | DIO1 | `rev_C` | `6ffcd6d` | RS485U | `rev_B` | `c646fd1` |
 | DIU | `rev_C` | `a3014ed` | SSR | `rev_C` | `577e194` |
 | FET | `rev_C` | `535dba2` | TRIAC1 | `rev_C` | `0168c63` |
 
-- **Open, check before ordering: Comm Ethernet board thickness.** Its PCB setup, `prodspec.csv` and gerber job file say
-  1.6 mm. Every other module is 0.8 mm, which the M.2 edge connector needs.
+- **Fixed: Comm Ethernet board thickness.** It was set to 1.6 mm, while the M.2 edge connector needs 0.8 mm as on every
+  other module. The PCB setup is corrected, the production files are regenerated (copper, drill, BOM and placement are
+  unchanged), and the tag `rev_B` is moved to them.
 - Comm Ethernet is now rev B. The sections below call it rev A because that was the revision in the file when it was
   reviewed.
 
@@ -281,7 +282,7 @@ Found in the full circuit review on 2026-12-08:
 new version:
 - **D5–D8 are ST Z0107MN, LCSC C71218** (1 A, 600 V, IGT 5 mA in Q1–Q3, IH 10 mA, IL 10 mA, dV/dt 20 V/µs,
   (dV/dt)c 1 V/µs).
-- **Topology** (the same as the field-proven link2web_triac board with SST136K-600D):
+- **Topology** (the same as an earlier field-proven triac board with SST136K-600D):
   - MT2/tab = VAC;
   - MT1 = the terminal;
   - an LTV-3063 from VAC through 33 Ω to the gate;
