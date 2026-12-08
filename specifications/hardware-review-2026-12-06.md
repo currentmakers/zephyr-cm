@@ -75,7 +75,7 @@ was not updated from the schematic (F8) after the last schematic edits.
 | TRIAC1 | rev C (16bd4cf + working tree PCB) | 0 | 0 | PCA9536 source current and contact current (decisions). Regenerate production files. |
 | DII | rev B (5196ac3 + working tree) | 0 | 0 (4 excluded) | U2 MPN field |
 | RS485I | rev A (3991489 + working tree) | 0 (1 excluded) | 0 (4 excluded) | U3 MPN field |
-| DIU | rev C (e3da051 + working tree) | 0 (2 excluded) | 0 (8 excluded) | Q2/Q4/Q6/Q8 MPN field (minor) |
+| DIU | rev C (e3da051 + working tree) | 0 (2 excluded) | 0 (8 excluded) | none (ESD test on a prototype) |
 | RS485U | rev B (af93110 + working tree) | 0 | 0 (8 excluded) | D1–D4 MPN field (minor) |
 | DIO1 | rev C (fe8c0fb, unchanged) | 0 | 0 (16 excluded) | C4 MPN field (minor) |
 | PID1 | rev C (5c69d4f + working tree) | 0 | 0 | Check the new LQFP-32 layout. U6B unused half. |
@@ -126,18 +126,17 @@ was not updated from the schematic (F8) after the last schematic edits.
   | Colibri 8 | Q22 | 2N7002 (kept) | LED_Status, 3.3 V | WS2812 DIN, 2k2 to +5V | **keep the 2N7002** |
   | Colibri 8 | Q23 | 2N7002 (kept) | 3.3 V through R94 | U9 EN, 10 k to Vin | **keep the 2N7002** |
   | DIU | Q1/Q3/Q5/Q7 | AO3400A | INx, 3.3 V logic | LED cathode resistor | correct |
-  | DIU | Q2/Q4/Q6/Q8 | 2N7002 (kept) | terminal ÷ 2 | INx, 3.3 V | **keep the 2N7002** |
+  | DIU | Q2/Q4/Q6/Q8 | 2N7002KT1G (since 12-08) | terminal × 0.36 (100k/56k since 12-08) | INx, 3.3 V | correct |
 
-  Why three stay 2N7002:
+  Why these are not AO3400A:
   - **Q22:** the WS2812 data edge rises through 2k2. The 2N7002's small output capacitance gives about 50 ns. An
     AO3400A (Coss tens of pF) would give a few hundred ns, which eats the WS2812 timing margin. At 2.3 mA, 3.3 V of
     gate drive is plenty for a 2N7002.
   - **Q23:** its drain sits on Vin through R78. That is up to about 42 V in normal operation and more during a surge,
     so it needs the 2N7002's 60 V; the AO3400A is only 30 V. It sinks 4.2 mA, and 3.3 V of gate drive is enough for
     that even with the 2N7002's maximum VGS(th) of 2.5 V.
-  - **DIU Q2/Q4/Q6/Q8:** the gate comes from the field terminal through 10k/10k. With 24 V wired to an input by
-    mistake, the gate sees 12 V, which is the AO3400A's VGS limit (±12 V). The 2N7002 is rated ±20 V. With the contact
-    open, the gate sees 13.5 V / 3 ≈ 4.5 V, so a 2N7002 switches fully.
+  - **DIU Q2/Q4/Q6/Q8:** the gate comes from the field terminal through 100k/56k (10k/10k before 12-08). With 24 V on
+    an input, the gate sees 8.6 V, and 15 V at a 42 V peak. The 2N7002KT1G allows ±20 V; the AO3400A only ±12 V.
 - **Updated (12-07, second re-check). (BOM) STM32C071 variant: the MPN fields contradict the LCSC numbers.**
   - All five STM32C071 modules (PID1, DIU, DII, RS485I, RS485U) now use the LQFP-32 "KBTxN" symbol. Pin 20 is
     **VDDIO2** and is tied to +3V3. PID1 moved from UFQFPN-32 to LQFP-32 to match. All other PID1 pins kept their nets,
@@ -174,11 +173,33 @@ Findings:
   capacitor.
 - **Fixed (12-07, third re-check).** U2's MPN now says STM32C071KBT6N, matching C41537403, and the PCB is updated from
   the schematic.
-- (BOM, minor) Q2/Q4/Q6/Q8 (2N7002, C8545) have no MPN or manufacturer.
-- (Info) The input circuit is unchanged: 10 k from +12V to the terminal, then 10k/10k to the 2N7002 gate.
-  - On the 13.5 V rail, an open contact gives about 4.5 V at the gate.
-  - A closed contact draws 1.35 mA wetting current (1.2 mA on a rev B carrier).
-- ERC: 2 pin-to-pin warnings, excluded. DRC: 8 copper-edge clearances, excluded.
+- **Changed (12-08). New input stage**, checked in the netlist on all four inputs:
+  - +12V → D5/D6 (onsemi BAW56LT1G, C82478, common anode on +12V) → 10 k → terminal. +24 V on an input no longer feeds
+    the +12V rail.
+  - Terminal → 100 k → 2N7002KT1G gate, with 56 k to GND. The calculated switching point is 2.8–6.4 V at the terminal
+    (Vth 1.0–2.3 V at 25 °C). The gate sees 3.2 V at 9 V in and 8.6 V at 24 V in, and reaches its ±20 V limit at 56 V in.
+- **Done (12-08). Gate ESD protection: Q2/Q4/Q6/Q8 are onsemi 2N7002KT1G (C116584).**
+  - Same SOT-23, 60 V and ±20 V as the 2N7002, with a 2 kV ESD rating on the gate.
+  - No gate capacitors: there is no room for them, and the inputs must take pulses of 1–10 kHz. The MCU does the
+    filtering.
+  - Estimate for an 8 kV, 150 pF discharge: about a tenth of the 1.2 µC goes through the 100 k to the gate, the rest
+    through the 10 k pull-up and the BAW56. Confirm with an ESD test on a prototype.
+- **(Info, 12-08) Speed.** The module itself adds about 10 µs. Cable capacitance on the 10 k pull-up is the limit: at
+  about 100 pF/m, 10 kHz works up to about 30 m.
+- **(Firmware, 12-08) Filtering.** Each input is on a timer channel: IN1 PA8 = TIM1_CH1, IN2 PB3 = TIM2_CH2, IN3 PB4 =
+  TIM3_CH1, IN4 PB5 = TIM3_CH2. Use the timer's digital filter for fast signals and software debounce for contacts.
+  IN3 and IN4 share TIM3, so only one of them can clock its counter.
+- **(Docs, 12-08) To state in the product documentation** (designer's decisions):
+  - **Supported:** dry contacts, NPN / N-channel / open-collector outputs, isolated transistor outputs wired with + to
+    termX and − to G0, and push-pull outputs up to 24 V.
+  - **Not supported: PNP / P-channel outputs.** They source +24 V when on and float when off, and the pull-up makes
+    both states read HIGH. Use a pull-down module (DID, planned) or DIO1.
+    - Technical detail: an isolated output with both terminals free works whatever transistor is inside, if the
+      polarity is right. The problem is an output whose one side is tied to +24 V.
+  - **Not for long outdoor cables.** There is no TVS on the terminals (accepted); surge protection of such cables is
+    the customer's responsibility.
+- Final check (12-08): ERC has 2 pin-to-pin warnings and DRC 8 copper-edge clearances, all excluded. Nothing is
+  unconnected, and the PCB matches the schematic.
 
 ## Colibri DII (working tree)
 
@@ -573,3 +594,5 @@ Fixed on 12-06:
 - LCSC C2153714 (1206L010/60WR): <https://www.lcsc.com/product-detail/C2153714.html>
 - LCSC C148210 (SMAJ10A, Littelfuse): <https://www.lcsc.com/product-detail/C148210.html>
 - ADI MAX14906 FAQ (surge with SMBJ36A on VDD): <https://ez.analog.com/interface-isolation/a/documents/c/max14906atm-t-faq>
+- LCSC C116584 (2N7002KT1G, onsemi): <https://www.lcsc.com/product-detail/C116584.html>
+- LCSC C82478 (BAW56LT1G, onsemi): <https://www.lcsc.com/product-detail/C82478.html>
