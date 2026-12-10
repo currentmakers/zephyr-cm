@@ -1,7 +1,7 @@
 # Colibri hardware review, 2026-12-09: Comm LoRa, Comm WiFi, Comm RS485, Relay, Connect
 
 This review adds the five boards that were not in [hardware-review-2026-12-06.md](hardware-review-2026-12-06.md).
-MCU7 stays out until it has been tested on the bench.
+MCU7 stayed out until it had been tested on the bench; rev B is reviewed in its own section (2026-12-10).
 
 **Method.** The same as on 2026-12-06. Each project was checked from its KiCad working tree, on a scratch copy:
 - the netlist was exported;
@@ -332,6 +332,57 @@ names them from the module's side, rev C from the carrier's). So slot pin 40 is 
   carrier's view) put the existing wires on the other pin. Fix: slot pin 40 → IO20/RXD, IO21/TXD → slot pin 42. The
   same update fixed the I2C swap (item 1): 58 is now SDA.
 
+## Colibri MCU7 rev B (working tree, 2026-12-10 13:20)
+
+Working tree on top of `a0fd6bd`, compared with rev A as built (`dab8a61`) and with Raspberry Pi's
+"Hardware design with RP2350" (RP-008280-DS-2) and its minimal design (`RPI-RP2350A-MINIMAL_R4-S1`). Rev A is the
+board running the firmware on the bench since 2026-12-10, so the circuit is proven except for what changed.
+
+**ERC 0. DRC: only the four LED1 hole-clearance items** that rev A also has (reverse-mount LED, built without trouble).
+No unconnected pads: VREG_FB is connected again.
+
+Changes from rev A:
+
+| Change | Verdict |
+|--------|---------|
+| USB_DP/USB_DM swapped back (pad 52 → `/USBM+`) | correct, fixes the rev A fault |
+| R4 = 33 Ω (C23140) | correct: "an RC filter of 33 Ω and 4.7 μF is adequate" |
+| R1 (10 k QSPI_SS pull-up) removed | fine: DNF in the minimal design with the same W25Q128JVS, "with this particular flash device, the external pull-up is unnecessary". R9 (1 k to Q1) stays, as required. |
+| X1 pin 74 (VBAT) on +3V3 | safe: Colibri 8 rev B and rev C tie X0 pin 74 to +3V3. 3.3 V now on pins 72 and 74 (2 and 4 still open). |
+| R2/R3 = 22 Ω (C23345) | wrong value, finding 2 |
+| L1 = JIERR PCT201612-3R3-M (C55544566) | finding 1, **resolved 13:40**: back to the Abracon AOTA (C42411119) |
+
+1. **High, resolved:** L1 must be the Abracon AOTA-B201610S3R3-101-T (C42411119), as on rev A. The designer changed
+   it back on 2026-12-10 (ERC 0, DRC unchanged). Raspberry Pi found that the
+   regulator only behaves "if the inductor is 'the right way round'": a wrong-way field "interferes with the regulator
+   output capacitor … which in turn upsets the control circuitry within RP2350". Small inductors have their orientation
+   "randomly distributed along a reel", which is why Abracon makes this part with a polarity dot and all parts aligned
+   on the reel; other parts are "at your own risk". The LCSC listing of the JIERR part (3.3 µH ±20 %, 165 mΩ,
+   2.4 A, 2.7 A Isat) states no polarity marking, so its orientation would be random from board to board. The failure
+   is poor regulation under load and transients, not a dead board, so it would pass a blinky test.
+2. **Info: R2/R3 are 22 Ω; Raspberry Pi specifies 27 Ω** "placed close to the chip, in order to meet the USB
+   impedance specification". Accepted as is (designer's decision, 2026-12-10): the source impedance moves by about
+   5 Ω of roughly 45 Ω (about 5 % reflection), which does not matter at 12 Mbit/s over a few centimetres. What matters
+   is that the RP2350 has no internal series termination (unlike the STM32 USB PHYs, which need none), so R2/R3 must
+   not be 0 Ω as on rev A. They sit at the connector end, about 25 mm of trace from pads 51/52.
+3. **Withdrawn: L1 footprint.** `cmlib:L_0806` (two 1.0 × 1.6 mm pads, 1.0 mm apart) is exactly the recommended land
+   pattern in Abracon's datasheet (rev A, 2024-09-13). The minimal design uses a tighter 0.7 × 1.7 mm at 1.4 mm pitch;
+   both fit the 2.0 × 1.6 mm part.
+
+**L1 orientation: matches Raspberry Pi.** Compared in a frame fixed to the RP2350 and seen from the component side
+(MCU7 has U2, L1 and C4 on B.Cu; the two boards then differ by a 180° rotation, which keeps the winding sense):
+L1 lies parallel to the chip edge with pins 46-50, pad 1 (+1V1) toward pin 50 and the LX end outward, the silkscreen
+dot at pad 1 on the chip side (in Abracon's polarity drawing the dot is the "+" end; both boards put it on +1V1), and the output capacitor (C4, minimal design C7) between chip and inductor with its
++1V1 end toward pin 50. So an AOTA fitted dot to dot points its field as Raspberry Pi intends. L1 is 5.3 mm from the
+chip edge against 3.75 mm in the minimal design, as on rev A.
+
+**Checked and correct:** power pins and capacitors as in the minimal design (4.7 µF on VREG_VIN 2.0 mm from the pin,
+on +1V1 and on VREG_AVDD); a 100 nF within 1.5-2.5 mm of each DVDD pin and of IOVDD 1/11/20/30/38, and at the flash;
+ABM8-272-T3 with 15 pF and 1 k; RUN with 100 nF; BOOT0 → Q1 → 1 k → QSPI_SS with 10 k on BOOT0; the GPIO map,
+unchanged from rev A and verified on the bench; USB now on In1.Cu, 0.2 mm, 25 mm (rev A 31 mm).
+
+Rev B is ready to order.
+
 ## Comm slot on Colibri 8 rev C (reference)
 
 What the carrier connects on the Comm slot X8, from the rev C netlist:
@@ -594,4 +645,7 @@ modules.
 - ProTek PSM712 datasheet (revisions disagree on clamping figures; use the current one from protekdevices.com).
 - Omron G6K datasheet: <https://omronfs.omron.com/en_US/ecb/products/pdf/en-g6k.pdf>
 - TI ISOW1432 datasheet: <https://www.ti.com/lit/ds/symlink/isow1432.pdf>
+- Raspberry Pi, "Hardware design with RP2350" (RP-008280-DS-2), and the RP2350A minimal design KiCad files
+  (<https://datasheets.raspberrypi.com/rp2350/Minimal-KiCAD.zip>, `RPI-RP2350A-MINIMAL_R4-S1`).
+- Abracon AOTA-B201610S3R3-101-T datasheet, rev A 2024-09-13 (land pattern, polarity dot); LCSC C42411119, C55544566.
 - LCSC listings: C3646935, C3646939, C47190, C526441, C1671, C43368, C19723905, C19723908.
