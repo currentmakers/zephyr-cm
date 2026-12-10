@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 CurrentMakers
+
+if BOARD_COLIBRI_MCU7
+
+# The module is powered from the carrier, never from USB.
+config USB_SELF_POWERED
+	default y
+
+# The DesignWare I2C block runs from clk_sys (150 MHz); the driver computes the
+# SCL timing from this value.
+if I2C_DW
+
+config I2C_DW_CLOCK_SPEED
+	default 150
+
+endif # I2C_DW
+
+endif # BOARD_COLIBRI_MCU7

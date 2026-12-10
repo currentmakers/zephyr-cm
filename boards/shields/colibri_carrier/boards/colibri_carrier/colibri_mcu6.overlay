@@ -12,6 +12,8 @@
  */
 
 #include <zephyr/dt-bindings/dma/stm32_dma.h>
+#include <zephyr/dt-bindings/led/led.h>
+#include <zephyr/dt-bindings/pwm/pwm.h>
 
 &timers3 {
 	status = "okay";
@@ -31,9 +33,17 @@
 	status = "okay";
 };
 
-&led_strip {
-	dmas = <&dmamux1 2 27 (STM32_DMA_MEMORY_TO_PERIPH |
-			       STM32_DMA_MEM_INC |
-			       STM32_DMA_PERIPH_NO_INC |
-			       STM32_DMA_PRIORITY_HIGH)>;
+/ {
+	/* LED_STATUS on PB5 (TIM3_CH2) driven as WS2812B via PWM + DMA. */
+	led_strip: ws2812 {
+		compatible = "worldsemi,ws2812-pwm";
+		chain-length = <9>; /* rev B: D32, D16-D23 */
+		color-mapping = <LED_COLOR_ID_GREEN LED_COLOR_ID_RED LED_COLOR_ID_BLUE>;
+		pwms = <&pwm3 2 PWM_NSEC(1250) PWM_POLARITY_INVERTED>;
+		dmas = <&dmamux1 2 27 (STM32_DMA_MEMORY_TO_PERIPH |
+				       STM32_DMA_MEM_INC |
+				       STM32_DMA_PERIPH_NO_INC |
+				       STM32_DMA_PRIORITY_HIGH)>;
+		dma-names = "update";
+	};
 };

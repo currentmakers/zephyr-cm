@@ -1,0 +1,15 @@
+identifier: colibri_mcu7/rp2350a/m33
+name: Colibri MCU7 (Cortex-M33)
+type: mcu
+arch: arm
+toolchain:
+  - zephyr
+ram: 520
+flash: 4096
+supported:
+  - gpio
+  - i2c
+  - spi
+  - uart
+  - usb_device
+vendor: currentmakers

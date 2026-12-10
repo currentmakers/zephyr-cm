@@ -48,7 +48,8 @@ Each point below must change for rev B:
 - Carrier flash `cs-gpios = <&tca6424 16 …>` is no longer enough: ~SPICS1 and ~SPICS2 must also be low.
 - TCA6424A pin 0/8 (`pwr0`/`rst0`) is now **the comm slot**, not an I/O slot.
 - WS2812 `chain-length` is 9, not 8. The new LED (D32) is **first** in the chain, so every LED index the runtime
-  uses shifts by +1.
+  uses shifts by +1. **Done 2026-12-10:** chain-length 9, and the shield's `colibri,status-leds` node maps slot
+  numbers to chain positions (`slot-leds`, `mcu-led`), so the runtime's LED[n] is the LED at slot n.
 - `rs485_ctrl` on PB15 and the runtime's Modbus `de-gpios = <&gpiob 12>`: RS-485 has moved to a comm module.
   On rev B, PB12 is ~COMM_INT and PB15 is COMM_CTRL.
 - The overlay references `&gpioa`, `&gpiob`, `&pwm3`, `&dma1` and STM32 DMA cells, so it cannot work on MCU6 (a

@@ -311,6 +311,27 @@ recommended maximum.
   The wiring is: slot USART1 (40/42) ↔ RAK UART2, used for AT commands and firmware updates by the Colibri Runtime;
   slot UART (59/61) ↔ RAK UART1, test rig only. The note could say exactly that.
 
+## UART1 end to end, MCU7 → Colibri 8 → Comm modules, 2026-12-10
+
+Not testable on the bench (no manufactured Comm module uses the UART), so traced in the netlists: MCU7 rev A
+(`dab8a61`) and working tree, Colibri 8 rev B (`78a1a61`) and working tree, Comm WiFi/RS485/LoRa working trees.
+
+| Signal | MCU7 | MCU X1 | Carrier X0 → X8 (rev B and rev C) | Comm slot pin |
+|--------|------|--------|-----------------------------------|---------------|
+| MCU transmits | GPIO20 = UART1 TX | 42 | X0.42 → X8.40 | 40 |
+| MCU receives | GPIO21 = UART1 RX | 40 | X0.40 ← X8.42 | 42 |
+
+The carrier crosses the pair, and does so identically on rev B and rev C. Only the X8 symbol's pin names differ (rev B
+names them from the module's side, rev C from the carrier's). So slot pin 40 is always the host's TX and 42 its RX.
+
+- **Comm RS485:** 40 → ISOW14x2 D, R → 42. Correct.
+- **Comm LoRa:** 40 → RAK3172 UART2 RX (PA3), UART2 TX (PA2) → 42. Correct.
+- **Comm WiFi: High, reversed (regression).** 40 (net `USART1_Tx`) → ESP32-C3 IO21 = **TXD**, and 42 (`USART1_Rx`) →
+  IO20 = **RXD**: TX meets TX and RX meets RX. In the last commit (`8a3b95e`), 40 was on `USART1_Rx` → IO20, which is
+  right (item 3 of "Comm WiFi rev A" below). The new Comm slot symbol (`cmlib` `2f58077`, which renames 40/42 to the
+  carrier's view) put the existing wires on the other pin. Fix: slot pin 40 → IO20/RXD, IO21/TXD → slot pin 42. The
+  same update fixed the I2C swap (item 1): 58 is now SDA.
+
 ## Comm slot on Colibri 8 rev C (reference)
 
 What the carrier connects on the Comm slot X8, from the rev C netlist:

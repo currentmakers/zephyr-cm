@@ -151,7 +151,7 @@ Zephyr index = `8*port + bit`.
 | Function | Hardware | MCU signal |
 |----------|----------|------------|
 | Power input | J3: pin 2 → fuse F1 → G → **single diode D1** → Vin. Pin 1 = **G0 = board GND** (R7 = 0 Ω). G and G0 are passed to every slot. AC input is half-wave by design, because G0 is grounded externally in HVAC installs and **a bridge rectifier would short the transformer**. Vin feeds the TPS54560 (→ +5 V), which feeds the TPS563201 (→ +3V3) and the LMR62014 boost (→ +12 V), plus the AP7387-50 (5 V, watchdog only). Sizing: carrier-rev-c-validation.md §4.1. | — |
-| Status LEDs | 9× WS2812B. Chain order: D32 first, then D16 … D23. | LED_STATUS through an inverting 2N7002 (Q22), hence `PWM_POLARITY_INVERTED` |
+| Status LEDs | 9× WS2812B. Chain order: D32 first, then D16 … D23. | LED_STATUS through an inverting 2N7002 (Q22), hence `PWM_POLARITY_INVERTED`. DIN is pulled up to +5 V by R75 = 10 k only, so its rising edge reaches V_IH (3.5 V) about 0.4–0.6 µs late: the standard 375 ns T0H is lost, and the high times must be stretched (MCU7: 750/1250 ns at 500 kbit/s, verified 2026-12-10). Rev C: 2.2 k. |
 | External watchdog | STWD100NYWY3F (U10). ~EN has a pull-up. WDO does **not** reset the MCU: through Q24/Q23 it pulls EN of the main buck (TPS54560, U9) low, which **power-cycles the whole board**, slots included. SW2 does the same by hand. | AUX1 = ~WD_ENABLE, AUX2 = WD_KICK |
 | Comm slot interrupt | — | AUX3 = ~COMM_INT |
 | Comm slot control | — | AUX4 = COMM_CTRL (module defined, for example DE on RS-485) |

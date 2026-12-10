@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 CurrentMakers
+
+config BOARD_COLIBRI_MCU7
+	select SOC_RP2350A_M33 if BOARD_COLIBRI_MCU7_RP2350A_M33

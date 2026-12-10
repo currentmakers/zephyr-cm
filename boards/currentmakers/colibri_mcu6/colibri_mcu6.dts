@@ -58,7 +58,10 @@
 			   <2 0 &gpiob 10 0>,	/* AUX2: WD_KICK */
 			   <3 0 &gpiob 12 0>,	/* AUX3: ~COMM_INT */
 			   <4 0 &gpiob 15 0>,	/* AUX4: COMM_CTRL */
-			   <5 0 &gpioa 15 0>;	/* ~IO_RST */
+			   <5 0 &gpioa 15 0>,	/* ~IO_RST */
+			   <6 0 &gpioa 4 0>,	/* ~SPICS1 */
+			   <7 0 &gpioa 8 0>,	/* ~SPICS2 */
+			   <8 0 &gpiob 2 0>;	/* SPI CS 0: on-module W25Q128 */
 	};
 
 	slot_count: slot-count {
@@ -165,7 +168,7 @@
 };
 
 /* I2C1: carrier bus (TCA9548A upstream). */
-&i2c1 {
+colibri_i2c: &i2c1 {
 	pinctrl-0 = <&i2c1_scl_pb6 &i2c1_sda_pb7>;
 	pinctrl-names = "default";
 	clock-frequency = <I2C_BITRATE_FAST>;
@@ -189,7 +192,7 @@
 };
 
 /* SPI1: on-module W25Q128 (CS PB2) and the shared carrier SPI bus. */
-&spi1 {
+colibri_spi: &spi1 {
 	pinctrl-0 = <&spi1_sck_pa5 &spi1_miso_pa6 &spi1_mosi_pa7>;
 	pinctrl-names = "default";
 	cs-gpios = <&gpiob 2 GPIO_ACTIVE_LOW>;

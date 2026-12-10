@@ -1,0 +1,6 @@
+board:
+  name: colibri_mcu7
+  full_name: Colibri MCU7
+  vendor: currentmakers
+  socs:
+    - name: rp2350a

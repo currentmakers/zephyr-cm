@@ -1,0 +1,56 @@
+/*
+ * Copyright (c) 2026 CurrentMakers
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * colibri_carrier on colibri_mcu7 (RP2350A): SoC glue for LED_STATUS.
+ * LED_STATUS = GPIO6, driven by a PIO0 state machine (hardware-reference §1).
+ *
+ * The carrier buffers LED_STATUS through a 2N7002, which inverts it. The pad's
+ * output override inverts the PIO signal again, so the chain sees the normal
+ * WS2812 waveform and an idle PIO (low) keeps the data line low.
+ *
+ * Rev B pulls the chain's DIN up to +5 V with R75 = 10 k, so only the falling
+ * edge is driven: DIN rises with a time constant of about 0.3-0.5 us and
+ * reaches the WS2812B's V_IH (3.5 V) some 0.4-0.6 us late. With the standard
+ * waveform (375 ns high for a 0) the chain decodes nothing. The high times are
+ * therefore lengthened by that delay and the bit slowed to 500 kbit/s
+ * (16 PIO cycles of 125 ns): a 0 is 750 ns high / 1250 ns low, a 1 is
+ * 1250 ns high / 750 ns low at the pad. Verified on the bench 2026-12-10 with
+ * a bare-metal PIO test. Rev C has R75 = 2.2 k and needs its own values.
+ */
+
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/led/led.h>
+#include <zephyr/dt-bindings/pinctrl/rpi-pico-rp2350a-pinctrl.h>
+#include <freq.h>
+
+&pinctrl {
+	ws2812_pio0_default: ws2812_pio0_default {
+		ws2812 {
+			pinmux = <PIO0_P6>;
+			raspberrypi,out-override = <RP2_GPIO_OVERRIDE_INVERT>;
+		};
+	};
+};
+
+&pio0 {
+	status = "okay";
+
+	pio-ws2812 {
+		compatible = "worldsemi,ws2812-rpi_pico-pio";
+		status = "okay";
+		pinctrl-0 = <&ws2812_pio0_default>;
+		pinctrl-names = "default";
+		bit-waveform = <6>, <4>, <6>;
+
+		led_strip: ws2812 {
+			status = "okay";
+			gpios = <&gpio0 6 GPIO_ACTIVE_HIGH>;
+			chain-length = <9>; /* rev B: D32, D16-D23 */
+			color-mapping = <LED_COLOR_ID_GREEN LED_COLOR_ID_RED LED_COLOR_ID_BLUE>;
+			reset-delay = <280>;
+			frequency = <DT_FREQ_K(500)>;
+		};
+	};
+};

@@ -10,63 +10,11 @@
  *
  *   west build -b colibri_mcu6 --shield "colibri_carrier colibri_carrier_noflash" ...
  *
- * The carrier flash node goes away, leaving spi1 CS index 1 (CS_EN0) free for
+ * The carrier flash node goes away, leaving SPI CS index 1 (CS_EN0) free for
  * the comm slot. /carrier and the carrier NVS move onto the MCU module's
- * W25Q128, split into 8 x 2 MiB partitions. The node labels the runtime uses
- * (storage_*_partition, settings_*_partition, lfs_mcu, lfs_carrier) are kept.
- *
- * /mcu shrinks from 15.9 MiB to 2 MiB, so LittleFS reformats it on the first
- * mount after switching to (or away from) this layout.
+ * flash: boards/colibri_carrier_noflash/<board>.overlay. The node labels the
+ * runtime uses (storage_*_partition, settings_*_partition, lfs_mcu,
+ * lfs_carrier) are kept.
  */
 
 /delete-node/ &w25q128_carrier;
-
-&w25q128_mcu {
-	/delete-node/ partitions;
-
-	partitions {
-		compatible = "fixed-partitions";
-		#address-cells = <1>;
-		#size-cells = <1>;
-
-		storage_mcu_partition: partition@0 {
-			label = "storage_mcu";
-			reg = <0x00000000 0x00200000>;
-		};
-
-		storage_carrier_partition: partition@200000 {
-			label = "storage_carrier";
-			reg = <0x00200000 0x00200000>;
-		};
-
-		settings_mcu_partition: partition@400000 {
-			label = "settings_mcu";
-			reg = <0x00400000 0x00200000>;
-		};
-
-		settings_carrier_partition: partition@600000 {
-			label = "settings_carrier";
-			reg = <0x00600000 0x00200000>;
-		};
-
-		spare4_partition: partition@800000 {
-			label = "spare4";
-			reg = <0x00800000 0x00200000>;
-		};
-
-		spare5_partition: partition@a00000 {
-			label = "spare5";
-			reg = <0x00a00000 0x00200000>;
-		};
-
-		spare6_partition: partition@c00000 {
-			label = "spare6";
-			reg = <0x00c00000 0x00200000>;
-		};
-
-		spare7_partition: partition@e00000 {
-			label = "spare7";
-			reg = <0x00e00000 0x00200000>;
-		};
-	};
-};

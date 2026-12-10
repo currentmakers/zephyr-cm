@@ -1,0 +1,46 @@
+/*
+ * Copyright (c) 2026 CurrentMakers
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * colibri_carrier_noflash on colibri_mcu7: /carrier and the carrier NVS move
+ * onto the module's QSPI flash, next to the code. The 4 MiB code partition
+ * stays where it is; storage_mcu shrinks from 11.9 MiB to 5.9 MiB, so
+ * LittleFS reformats /mcu on the first mount after switching layouts.
+ */
+
+&flash0 {
+	/delete-node/ partitions;
+
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		code_partition: partition@0 {
+			label = "code";
+			reg = <0x00000000 0x00400000>;
+			read-only;
+		};
+
+		storage_mcu_partition: partition@400000 {
+			label = "storage_mcu";
+			reg = <0x00400000 0x005E0000>;
+		};
+
+		settings_mcu_partition: partition@9e0000 {
+			label = "settings_mcu";
+			reg = <0x009E0000 0x00020000>;
+		};
+
+		storage_carrier_partition: partition@a00000 {
+			label = "storage_carrier";
+			reg = <0x00A00000 0x005E0000>;
+		};
+
+		settings_carrier_partition: partition@fe0000 {
+			label = "settings_carrier";
+			reg = <0x00FE0000 0x00020000>;
+		};
+	};
+};

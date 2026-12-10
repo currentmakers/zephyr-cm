@@ -1,0 +1,28 @@
+# Copyright (c) 2026 CurrentMakers
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  The status LEDs of a Colibri carrier: which LED of the carrier's led-strip
+  chain sits at which slot. Software addresses the LEDs by slot number
+  (LED[3] is the LED at slot 3 / X3), and this node maps a slot number to its
+  position in the chain, which follows the board layout instead.
+
+  Slot numbers are those of the runtime: 0 is the comm slot (X8), 1-7 are the
+  I/O slots (X1-X7). The MCU module (X0) has no slot number and is mcu-led.
+
+compatible: "colibri,status-leds"
+
+properties:
+  led-strip:
+    type: phandle
+    required: true
+    description: The led-strip chain (its chain-length covers every index below).
+
+  slot-leds:
+    type: array
+    required: true
+    description: Chain index of each slot's LED, by slot number.
+
+  mcu-led:
+    type: int
+    description: Chain index of the LED at the MCU module (X0), if there is one.

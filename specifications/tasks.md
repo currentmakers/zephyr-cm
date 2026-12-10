@@ -98,18 +98,28 @@ ARMv8-M like MCU7, so it surfaces the ARMv8-M MPU work.
 - [ ] **T2c.0 MCU7 rev A bare-metal validation** *(hw, cm)*, in a session of its own, before MCU7 rev B is ordered
   and before any Zephyr work on MCU7: SWD, the UARTs, the LEDs (GPIO14 = red, GPIO15 = green), SPI, I2C and WS2812.
   Rev A has its USB pair swapped (Q4), so USB is not part of it. The bare-metal project is removed afterwards.
-- [ ] **T2c.1 Board skeleton** `colibri_mcu7` with soc `rp2350`, variant `rp2350a`, cpucluster `m33`, so the target is
+- [x] **T2c.1 Board skeleton** *(done 2026-12-10, builds; not yet run on hardware. Zephyr work on MCU7 rev A started
+  before T2c.0, after a blinky had run on the module.)* `colibri_mcu7` with soc `rp2350`, variant `rp2350a`, cpucluster `m33`, so the target is
   `colibri_mcu7/rp2350a/m33`. Use `boards/raspberrypi/rpi_pico2` as the template (UF2/picotool/openocd runners, boot2 or
   image-definition block). *(cm)* Delete the broken `streamline_rp_2354` draft (it contains STM32 clock nodes) or fix it separately.
-- [ ] **T2c.2 DTS** using `raspberrypi/rpi_pico/rp2350a.dtsi`: 12 MHz XOSC, UART0 (GPIO12/13, console), UART1 (GPIO20/21, comm),
+- [x] **T2c.2 DTS** *(done 2026-12-10: 4 MiB code, 11.9 MiB /mcu, 128 KiB settings; with colibri_carrier_noflash
+  /mcu and /carrier get 5.9 MiB each. IO_RST, ~SPICS1/2 as hogs. Untested on hardware.)* using `raspberrypi/rpi_pico/rp2350a.dtsi`: 12 MHz XOSC, UART0 (GPIO12/13, console), UART1 (GPIO20/21, comm),
   I2C0 (GPIO16/17), SPI1 (GPIO10/11/8, CS through cs-gpios), LEDs GPIO14/15, slot count GPIO0–4, AUX GPIO22–25, IO_RST GPIO18
   (gpio-hog), USB device. Use **QSPI flash partitions** for code, `/mcu` LittleFS and settings (F7). *(cm)* Depends on T1.1.
-- [ ] **T2c.3 WS2812 via PIO** on GPIO6 using upstream `worldsemi,ws2812-rpi_pico-pio`. Account for the inverting 2N7002 on
+- [x] **T2c.3 WS2812 via PIO** *(done 2026-12-10 on Colibri 8 rev B: pad output override inverted, and the waveform
+  stretched for the slow DIN rise through R75 = 10 k: `bit-waveform = <6 4 6>` at 500 kHz, in
+  colibri_carrier/boards/colibri_carrier/colibri_mcu7_rp2350a_m33.overlay. Colours and GRB order verified on all
+  8 driven LEDs; the 9th (X7) waits for chain-length 9, finding F3)* on GPIO6 using upstream `worldsemi,ws2812-rpi_pico-pio`. Account for the inverting 2N7002 on
   the carrier: invert the PIO output (GPIO `outover`) or the bit pattern. *(cm)*
   Done when: the carrier LEDs work from MCU7.
 - [ ] **T2c.4 Flashing and recovery** *(cm)*: document BOOT0 → BOOTSEL (inverted through Q1), UF2 drag-and-drop, picotool and
   SWD with a debug probe. No SWO.
-- [ ] **T2c.5 Bring-up on hardware** (same checklist as T2a.4). *(hw)*
+- [ ] **T2c.5 Bring-up on hardware** (same checklist as T2a.4). *(hw)* 2026-12-10, MCU7 rev A on Colibri 8 rev B
+  (noflash) with Comm Ethernet: the runtime boots; slot strap, I2C mux/expander, all slot EEPROMs, slot drivers from
+  EEPROM in the code arena (AIV ADC readings), NVS, both LittleFS mounts and Ethernet (ping) work. Needed: Pico SDK
+  flash code in RAM (board CMakeLists.txt: `.time_critical` in .ramfunc, flash.c relocated, boot2_copyout in
+  COLIBRI_RWX) because of CONFIG_ARM_MPU. Hakkas starts (missing directories are created at boot), WS2812 works
+  (T2c.3). Open: USB (rev A pair swapped), watchdog, UART1 to the comm slot.
 - [ ] **T2c.6 (optional) Second core.** Decide whether core 1 or the Hazard3 cores are used, for example for a slot co-processor.
 
 ## Phase 3: Colibri 8 rev B carrier shield

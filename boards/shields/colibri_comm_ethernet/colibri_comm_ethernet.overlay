@@ -10,7 +10,7 @@
  *
  * Rev B only works without the carrier flash (U5 removed, finding F1): both
  * decode OR(CS_EN0, ~SPICS1, ~SPICS2). colibri_comm_ethernet.c holds ~SPICS1
- * and ~SPICS2 low, so CS_EN0 (spi1 cs-gpios index 1, TCA6424A P20) alone
+ * and ~SPICS2 low, so CS_EN0 (SPI cs-gpios index 1, TCA6424A P20) alone
  * selects the W5500.
  *
  * Wiring (hardware-reference §3-4):
@@ -22,7 +22,7 @@
 
 #include <zephyr/dt-bindings/gpio/gpio.h>
 
-&spi1 {
+&colibri_spi {
 	w5500: w5500@1 {
 		compatible = "wiznet,w5500";
 		reg = <1>;

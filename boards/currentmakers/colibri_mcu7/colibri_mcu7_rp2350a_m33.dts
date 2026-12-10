@@ -1,0 +1,266 @@
+/*
+ * Copyright (c) 2026 CurrentMakers
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Colibri MCU7: RP2350A (QFN-60), Cortex-M33 core 0, 12 MHz crystal,
+ * 16 MB W25Q128 on QSPI as the XIP boot flash.
+ * Pin map: specifications/hardware-reference.md §1-2 (from the rev A netlist).
+ *
+ * Rev A has its USB D+/D- pair swapped, so USB does not enumerate on rev A.
+ * The console is UART0 on the carrier's J2 header.
+ */
+
+/dts-v1/;
+
+#include <raspberrypi/rpi_pico/rp2350a.dtsi>
+#include <raspberrypi/rpi_pico/m33.dtsi>
+#include <zephyr/dt-bindings/pinctrl/rpi-pico-rp2350a-pinctrl.h>
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/i2c/i2c.h>
+#include <freq.h>
+
+/ {
+	model = "CurrentMakers Colibri MCU7";
+	compatible = "currentmakers,colibri-mcu7";
+
+	chosen {
+		zephyr,sram = &sram0;
+		zephyr,flash = &flash0;
+		zephyr,flash-controller = &qmi;
+		zephyr,code-partition = &code_partition;
+		zephyr,console = &uart0;
+		zephyr,shell-uart = &uart0;
+		zephyr,uart-mcumgr = &cdc_acm_uart0;
+	};
+
+	leds {
+		compatible = "gpio-leds";
+
+		/* GPIO15 green, GPIO14 red (Q2, 2026-12-03). */
+		green_led: led_0 {
+			gpios = <&gpio0 15 GPIO_ACTIVE_HIGH>;
+			label = "LED1";
+		};
+
+		red_led: led_1 {
+			gpios = <&gpio0 14 GPIO_ACTIVE_HIGH>;
+			label = "LED2";
+		};
+	};
+
+	aliases {
+		led0 = &green_led;
+		led1 = &red_led;
+		watchdog0 = &wdt0;
+		storage-mcu-partition = &storage_mcu_partition;
+	};
+
+	/* Colibri connector indices; the carrier shields resolve through them. */
+	mcu_connector: mcu-slot-connector {
+		compatible = "gpio-nexus";
+		#gpio-cells = <2>;
+		gpio-map-mask = <0xffffffff 0x0>;	/* match the index only */
+		gpio-map-pass-thru = <0 0xffffffff>;	/* flags from the user */
+		gpio-map = <1 0 &gpio0 22 0>,	/* AUX1: ~WD_ENABLE on Colibri 8 rev B */
+			   <2 0 &gpio0 23 0>,	/* AUX2: WD_KICK */
+			   <3 0 &gpio0 24 0>,	/* AUX3: ~COMM_INT */
+			   <4 0 &gpio0 25 0>,	/* AUX4: COMM_CTRL */
+			   <5 0 &gpio0 18 0>,	/* ~IO_RST */
+			   <6 0 &gpio0 9 0>,	/* ~SPICS1 */
+			   <7 0 &gpio0 7 0>,	/* ~SPICS2 */
+			   <8 0 &gpio0 19 0>;	/* SPI CS 0: no SPI flash on MCU7; GPIO19 is not connected */
+	};
+
+	slot_count: slot-count {
+		compatible = "gpio-keys";
+		bit0: bit_0 { gpios = <&gpio0 0 GPIO_ACTIVE_HIGH>; };
+		bit1: bit_1 { gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>; };
+		bit2: bit_2 { gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>; };
+		bit3: bit_3 { gpios = <&gpio0 3 GPIO_ACTIVE_HIGH>; };
+		bit4: bit_4 { gpios = <&gpio0 4 GPIO_ACTIVE_HIGH>; };
+	};
+
+	/*
+	 * 1 KB of RAM above the kernel's SRAM, covered by no MPU region, so the
+	 * default memory map makes it readable, writable and executable. The Pico
+	 * SDK copies the boot ROM's XIP setup code into boot2_copyout and calls
+	 * it after every flash erase/program (see CMakeLists.txt).
+	 */
+	colibri_rwx: memory@20081c00 {
+		compatible = "zephyr,memory-region";
+		reg = <0x20081c00 0x400>;
+		zephyr,memory-region = "COLIBRI_RWX";
+	};
+
+	fstab_mcu {
+		compatible = "zephyr,fstab";
+		lfs_mcu: lfs_mcu {
+			compatible = "zephyr,fstab,littlefs";
+			read-size = <32>;
+			prog-size = <32>;
+			cache-size = <256>;
+			lookahead-size = <64>;
+			block-cycles = <512>;
+			partition = <&storage_mcu_partition>;
+			mount-point = "/mcu";
+			automount;
+		};
+	};
+};
+
+&pinctrl {
+	uart0_default: uart0_default {
+		group1 {
+			pinmux = <UART0_TX_P12>;
+		};
+		group2 {
+			pinmux = <UART0_RX_P13>;
+			input-enable;
+		};
+	};
+
+	uart1_default: uart1_default {
+		group1 {
+			pinmux = <UART1_TX_P20>;
+		};
+		group2 {
+			pinmux = <UART1_RX_P21>;
+			input-enable;
+		};
+	};
+
+	i2c0_default: i2c0_default {
+		group1 {
+			pinmux = <I2C0_SDA_P16>, <I2C0_SCL_P17>;
+			input-enable;
+			input-schmitt-enable;
+		};
+	};
+
+	spi1_default: spi1_default {
+		group1 {
+			pinmux = <SPI1_SCK_P10>, <SPI1_TX_P11>;
+		};
+		group2 {
+			pinmux = <SPI1_RX_P8>;
+			input-enable;
+		};
+	};
+};
+
+/*
+ * The whole 16 MB W25Q128 is XIP flash. Code, the /mcu LittleFS and the
+ * settings share it (finding F7). The Zephyr flash driver runs its erase and
+ * program routines from RAM while XIP is suspended.
+ */
+&flash0 {
+	reg = <0x10000000 DT_SIZE_M(16)>;
+
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		code_partition: partition@0 {
+			label = "code";
+			reg = <0x00000000 0x00400000>;
+			read-only;
+		};
+
+		storage_mcu_partition: partition@400000 {
+			label = "storage_mcu";
+			reg = <0x00400000 0x00BE0000>;
+		};
+
+		settings_mcu_partition: partition@fe0000 {
+			label = "settings_mcu";
+			reg = <0x00FE0000 0x00020000>;
+		};
+	};
+};
+
+/* ~IO_RST, ~SPICS1, ~SPICS2: driven high as soon as GPIO is up (see MCU6). */
+&gpio0 {
+	status = "okay";
+
+	io_rst_hog: io-rst-hog {
+		gpio-hog;
+		gpios = <18 GPIO_ACTIVE_LOW>;
+		output-low;	/* logical 0 = deasserted = pin high */
+		line-name = "IO_RST";
+	};
+
+	spics1_hog: spics1-hog {
+		gpio-hog;
+		gpios = <9 GPIO_ACTIVE_LOW>;
+		output-low;	/* deasserted = pin high */
+		line-name = "SPICS1";
+	};
+
+	spics2_hog: spics2-hog {
+		gpio-hog;
+		gpios = <7 GPIO_ACTIVE_LOW>;
+		output-low;	/* deasserted = pin high */
+		line-name = "SPICS2";
+	};
+};
+
+/* UART0: debug console on the carrier's J2 header. */
+&uart0 {
+	pinctrl-0 = <&uart0_default>;
+	pinctrl-names = "default";
+	current-speed = <921600>;
+	status = "okay";
+};
+
+/* UART1: comm slot UART. */
+&uart1 {
+	pinctrl-0 = <&uart1_default>;
+	pinctrl-names = "default";
+	current-speed = <115200>;
+	status = "okay";
+};
+
+/* I2C0: carrier bus (TCA9548A upstream). */
+colibri_i2c: &i2c0 {
+	pinctrl-0 = <&i2c0_default>;
+	pinctrl-names = "default";
+	clock-frequency = <I2C_BITRATE_FAST>;
+	status = "okay";
+};
+
+/* SPI1: the shared carrier SPI bus. The carrier shield adds the chip selects. */
+colibri_spi: &spi1 {
+	pinctrl-0 = <&spi1_default>;
+	pinctrl-names = "default";
+	clock-frequency = <DT_FREQ_M(8)>;
+	status = "okay";
+};
+
+/* Kernel SRAM: everything below colibri_rwx. */
+&sram0 {
+	reg = <0x20000000 0x81c00>;
+};
+
+&timer0 {
+	status = "okay";
+};
+
+&wdt0 {
+	status = "okay";
+};
+
+/* TRNG: entropy for TCP, DHCP and TLS. */
+&rng {
+	status = "okay";
+};
+
+zephyr_udc0: &usbd {
+	status = "okay";
+
+	cdc_acm_uart0: cdc_acm_uart0 {
+		compatible = "zephyr,cdc-acm-uart";
+		status = "okay";
+	};
+};
