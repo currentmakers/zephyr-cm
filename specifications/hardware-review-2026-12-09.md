@@ -331,6 +331,11 @@ names them from the module's side, rev C from the carrier's). So slot pin 40 is 
   right (item 3 of "Comm WiFi rev A" below). The new Comm slot symbol (`cmlib` `2f58077`, which renames 40/42 to the
   carrier's view) put the existing wires on the other pin. Fix: slot pin 40 → IO20/RXD, IO21/TXD → slot pin 42. The
   same update fixed the I2C swap (item 1): 58 is now SDA.
+  **Fixed 2026-12-10 13:46** (working tree after `5b72555`): slot pin 40 → IO20/RXD, IO21/TXD → slot pin 42. ERC 0,
+  DRC 0 with schematic parity, no unconnected pads. Re-checked with it: SPI on IO6/IO7/IO2 with CS on IO10 from
+  OR(~SPICS0, ~SPICS1, ~SPICS2), handshake IO3 on ~INT, data ready and boot strap IO9 on CTRL (R1 10 k), EN on
+  ~RESET, pull-ups on IO8 (R2) and IO2 (R3), EEPROM at 0x50 with I2C right (58 = SDA), 3.3 V on 2/4/72/74. No open
+  findings on Comm WiFi.
 
 ## Colibri MCU7 rev B (working tree, 2026-12-10 13:20)
 
