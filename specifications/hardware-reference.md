@@ -4,7 +4,7 @@ Extracted from the KiCad netlists on 2026-11-29. The connector pin numbers are M
 the M.2 Key E edge but **not** the M.2 signal assignment, so never plug a Colibri module into other M.2 hardware.
 
 Sources: `colibri_mcu2` (rev C), `colibri_mcu6` (rev A and B), `colibri_mcu7` (rev A),
-`colibri_8` @ `78a1a61` (rev B) and @ `rev_C`, `colibri_comm_ethernet` (rev A and B).
+`colibri_8` @ `78a1a61` (rev B) and @ `5ba04d8` (rev C as of 2026-12-08), `colibri_comm_ethernet` (rev A and B).
 
 Updated 2026-12-08 from the released netlists: section 3a (rev C), MCU6 rev B and Comm Ethernet rev B.
 
@@ -160,9 +160,11 @@ Zephyr index = `8*port + bit`.
 | USB | USB-C receptacle | USB_D± |
 | Slot I/O | 4 screw terminals per slot (a/b/c/d), with G, G0, +12 V, +5 V and 3.3 V on the slot connector | |
 
-## 3a. Colibri 8 rev C (released for production 2026-12-08, not built yet)
+## 3a. Colibri 8 rev C (as of 2026-12-08, not built yet)
 
-Source: the netlist of `colibri_8` tag `rev_C` (`5ba04d8`). Only the differences from rev B are listed.
+Source: the netlist of `colibri_8` @ `5ba04d8` (formerly tag `rev_C`, removed 2026-12-10). Only the differences from rev B
+are listed. Since then, the Comm slot pinout has changed (~SPICS2 on pin 32, UART on 59/61): see
+[hardware-review-2026-12-09.md](hardware-review-2026-12-09.md).
 
 | Function | Rev B | Rev C |
 |----------|-------|-------|

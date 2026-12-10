@@ -35,7 +35,7 @@ PSM712 change. The findings below keep their numbers; this section gives their s
 | Comm LoRa | 0 | 0 | BOOT0 on CTRL with R1 10 kΩ to GND; C1 10 µF at VDD (about 2 mm from pin 24) | 3.3 V pins 4/72/74; U1 MPN/LCSC (value is a placeholder, `RAK3172-xx-8-SM-xI`); serial-port note wording |
 | Comm WiFi | 0 | 0 | I2C (58 = SDA); C3 10 µF added | GPIO8 pull-up (Medium), GPIO2 pull-up; SPI/ESP-Hosted wiring (Design); WROOM-02U; 3.3 V pins 4/72/74; U1 MPN/LCSC |
 | Comm RS485 | 0 | 0 | UART (slot 40 → D, R → slot 42); I2C; R1 10 kΩ DIR to GND; D1 PSM712 (pins 1/2 on A/B, pin 3 on the isolated ground) | 3.3 V pins 4/72/74 |
-| Relay | 22 warnings | 3 silk overlaps (new) | coil (+5 V on pin 1, Q2/D2 on pin 8); R2/R3 470 Ω (C23179); D1 XL-3216UYC-FB (C3646939) | stale ERC exclusions; one slot contact per terminal; Q1/Q2 MPN; K1 duplicate LCSC field; BAV116T-7 stock; NC terminal |
+| Relay | 22 warnings | 3 silk overlaps (new) | coil (+5 V on pin 1, Q2/D2 on pin 8); R2/R3 470 Ω (C23179); D1 XL-3216UYC-FB (C3646939) | stale ERC exclusions; one slot contact per terminal; Q1/Q2 MPN; K1 duplicate LCSC field; D2 → 1N4148WT (see follow-up); NC terminal |
 | Connect | 0 | 0 | nothing: only `.kicad_pro` changed (KiCad defaults), netlist identical | I2C to the slot; UART direction; AMS1117 output capacitor |
 | RS485U | 0 | 0 (8 excluded) | two PSM712, pins 1/2 on A/B, pin 3 to GND | — |
 | RS485I | 0 | 0 (4 excluded) | PSM712 added, pins 1/2 on A/B, pin 3 to GNDREF (bus side) | — |
@@ -59,6 +59,257 @@ Notes from the re-check:
   way round (RAK UART2 is on the slot's USART1). Suggested text: "Slot USART1 (pins 40/42) ↔ RAK3172 UART2 (PA2/PA3):
   AT commands and firmware update, used by Colibri Runtime. Slot USART2 (pins 22/32) ↔ RAK3172 UART1 (PB6/PB7):
   not connected on Colibri 8, debug only."
+
+## Follow-up, 2026-12-10
+
+**Connect.**
+- *I2C (finding 1):* dropped. Connect is only for SWD flashing and UART output; module EEPROMs are programmed
+  elsewhere.
+- *UART (finding 2): still crossed.* The schematic now gives the `T_TX`/`T_RX` global labels the opposite shape
+  (input/output), but that changes no connection: the netlist is identical. Connect's TX (PA2, USART2_TX) is still on
+  slot pin 59, where DII, DIU and RS485I have their own TX (PA0/PA2). The carrier doesn't connect pins 59/61, so the
+  direction only matters between Connect and the module. To fix it, connect PA2 to pin 61 and PA3 to pin 59 at X1, and
+  swap PID1, the only module with its RX on pin 59.
+- *LDO (finding 3):* the AMS1117 datasheet asks for a 22 µF tantalum output capacitor: it relies on the capacitor's ESR
+  for stability. C5 is a 10 µF X5R 0805, about 6 µF at 3.3 V DC bias, with an ESR of a few mΩ. That is the condition
+  under which it can oscillate. Rather than adding a tantalum, **replace U2 with the TLV1117LV33DCYR** (TI, LCSC
+  C15578). It is stable with a 1 µF ceramic, has the same SOT-223 pinout (1 GND, 2 OUT, 3 IN, tab OUT), a 1 A rating
+  and a 5.5 V maximum input, and costs about $0.21. C4 and C5 stay as they are.
+
+**Relay, D2.** Replace BAV116T-7 with a **1N4148WT** in the same SOD-523 footprint: onsemi 1N4148WT, LCSC C232841
+(about 196k in stock). It is a flyback diode for a 21 mA coil, so 75 V and 150 mA are ample. The BAV116's low leakage
+brings nothing here.
+
+**Comm RS485, 3.3 V pins.** One contact is enough by the numbers. At VDD = 3.3 V, the ISOW1432's converter draws at most
+163 mA (54 Ω bus load, 12 Mbps), 125 mA driving a 120 Ω load and 27 mA receiving. With the EEPROM, that is below
+170 mA against 0.5 A per contact. Two reasons to connect pins 4, 72 and 74 anyway:
+- the converter's start-up inrush and a shorted bus while transmitting both go beyond the table;
+- four contacts quarter the contact resistance and keep the supply ripple of the 46 %-efficient converter off the
+  shared 3.3 V.
+
+It costs a track, so it is still recommended, but it is Low, not a fault.
+
+**Comm WiFi, SPI pins.** The ESP-Hosted co-processor defaults for the ESP32-C2/C3/C5/C6 group are CLK 6, MOSI 7,
+MISO 2, CS 10, Handshake 3, Data Ready 4 and Reset = EN. They are the ESP32-C3's SPI2 IO_MUX pins (they bypass the GPIO
+matrix), and all of them can be changed in menuconfig. On the WROOM-02:
+
+| Slot | Signal | ESP32-C3 | WROOM-02 pin | Note |
+|---|---|---|---|---|
+| 8 | SCLK | IO6 | 5 | IO_MUX FSPICLK |
+| 12 | MOSI | IO7 | 6 | IO_MUX FSPID |
+| 14 | MISO | IO2 | 16 | IO_MUX FSPIQ; strapping pin, through a buffer (below) |
+| CS via 74LVC1G332 | CS | IO10 | 10 | IO_MUX FSPICS0; 10 kΩ pull-up (Espressif asks for an external pull on CS) |
+| 48 ~INT | Handshake | IO3 | 15 | default pin |
+| 47 CTRL | Data Ready | IO9 | 8 | set in menuconfig (default IO4), shares the boot strap as described above |
+| 36 ~RESET | Reset | EN | 2 | as now |
+| — | strap | IO8 | 7 | 10 kΩ pull-up (still open) |
+
+**IO2 strap and MISO (corrected the same day).** For the strap, a **10 kΩ pull-up from IO2 to 3.3 V is enough**.
+While the ESP is in reset, IO2 is an input. The strap is latched when EN rises, which the host controls, so the
+firmware only has to keep the SPI bus idle (hold the bus lock) across the reset release. The remaining case is an
+ESP-internal reset that latches the straps again (brownout, RTC watchdog) during another device's transfer. It is rare,
+and the host recovers from it: no handshake after reset, so pulse EN again.
+
+A buffer is a separate question: **does the ESP32-C3 SPI slave release MISO while CS is high?** Espressif's SPI slave
+documentation doesn't say. If it keeps driving MISO, it fights the carrier flash and the I/O slots on the shared bus
+from the moment ESP-Hosted starts. The W5500 on Comm Ethernet releases MISO when deselected (datasheet). Options:
+- measure it on the first prototype: with ESP-Hosted running and the ESP deselected, read the flash or an I/O slot;
+- fit a footprint for a 74LVC1G125 (~OE from the 74LVC1G332 output) with a 0 Ω bypass across it, and populate
+  whichever the measurement calls for.
+
+SPI has no formal standard: releasing MISO when deselected is the convention, not a rule. Dedicated slave chips follow
+it, but there are known exceptions: SD cards in SPI mode, and MCU slaves whose MISO is a plain GPIO output. The
+ESP32-C3 TRM (GPIO matrix, table 5.11-1) gives FSPIQ an output enable driven by the SPI peripheral (`FSPIQ_oe`), not a
+fixed one. That points to MISO being released when the ESP is deselected, though the TRM doesn't state its slave-mode
+behaviour. **Conclusion: no buffer, only the 10 kΩ pull-up on IO2, and verify on the prototype.**
+
+Zephyr's driver (`espressif,esp-hosted`) speaks the ESP-Hosted-FG protocol, Arduino's port, with the same three GPIOs.
+The co-processor firmware must be the matching ESP-Hosted-FG build, configured with the pins above.
+
+## Comm WiFi re-check and the new Comm slot pinout, 2026-12-10
+
+**New pinout.** `cmlib` commit `2f58077` ("Changes to the Comm slot/board connector") changes both Comm symbols.
+- **~SPICS2** moves from pin 61 to pin **32**.
+- **Pins 59/61** become UART_TX/UART_RX.
+- **Pins 62-70** become TP1-TP5.
+- **Pin 22** becomes RESERVED.
+- **USART1** pins are named from the carrier's side (40 = USART1_TXD).
+- **Pin 74** is named `VBAT` on both symbols.
+
+The Colibri 8 working tree (uncommitted, after tag `rev_C`) already follows it: X8 pin 32 = ~SPICS2, 59/61/62-70 open,
+and pin 74 on +3V3. The Comm Ethernet working tree follows it too (~SPICS2 on 32; 4, 72 and 74 on +3V3). The tagged
+`rev_C` carrier and `rev_B` Comm Ethernet still have ~SPICS2 on pin 61. They match each other, but a module built to the
+new pinout must not go into a rev C carrier as tagged: its ~SPICS2 input on pin 32 would float.
+
+- **Comm LoRa** still has the old symbol embedded (~SPICS2 on pin 61, USART2 on 22/32). It needs the symbol update
+  from the library, and its RAK UART1 then has no slot pins: leave it unconnected, or move it to 59/61 for a test rig.
+- **Comm RS485** has the old symbol too. It uses neither pin 32 nor pin 61, so only the names change.
+- **Pin 74, Info:** both symbols call it `VBAT`, and the carrier and the modules tie it to +3V3. If it is ever meant to
+  carry a battery voltage, every module that ties it to +3V3 would short it. Rename it to 3.3V, or keep modules off it.
+- `hardware-reference.md` and the slot table below describe rev C as tagged (~SPICS2 on 61). Update them when the new
+  carrier revision is released.
+
+**Comm WiFi schematic (working tree).** ERC 0. The schematic follows the new pinout, and the PCB has not been updated
+from it yet: 23 net conflicts and 1 missing footprint, as expected mid-change.
+
+| Signal | Slot | ESP32-C3 | Status |
+|---|---|---|---|
+| SCLK, MOSI, MISO | 8, 12, 14 | IO6, IO7, IO2 | right (ESP-Hosted defaults) |
+| CS | OR(~SPICS0 20, ~SPICS1 10, ~SPICS2 32) through U2 | IO10 | right (74LVC1G332 pins 1/3/6 in, 4 out) |
+| Handshake | ~INT 48 | IO3 | right |
+| Data ready + boot strap | CTRL 47, R1 10 kΩ pull-up | IO9 | right; set data ready = IO9 in the ESP-Hosted firmware |
+| Reset | ~RESET 36 | EN | right |
+| UART | 40 → IO20 RX, IO21 TX → 42 | | right |
+| I2C | 58 SDA, 60 SCL | (EEPROM) | right |
+| 3.3 V | 2, 4, 72, 74 | | all four connected |
+
+Still open:
+1. **Medium: IO2 (MISO) has no pull-up.** Add 10 kΩ to 3.3 V for the strap. No buffer is needed; check on the prototype that the ESP
+   releases MISO when deselected (see "IO2 strap and MISO" above).
+2. **Medium: IO8 is still floating.** Add 10 kΩ to 3.3 V. UART download mode needs IO8 high.
+3. **BOM:** U2 has no footprint and no MPN/LCSC (use SOT-23-6, SN74LVC1G332DBVR, C43368, as on Comm Ethernet/LoRa).
+   U1 still has no MPN/LCSC.
+4. **PCB:** update it from the schematic.
+5. **Design:** the WROOM-02 (PCB antenna) is unchanged. The 02U is recommended for metal cabinets.
+
+## Full re-check, 2026-12-10 (evening)
+
+All boards were exported again from their working trees: the five under review, RS485U, RS485I, Comm Ethernet and the
+Colibri 8 carrier. The carrier and Comm Ethernet were also compared with their tags (`rev_C`, `rev_B`).
+
+| Board | ERC | DRC | Changed since the last check | Still open |
+|---|---|---|---|---|
+| Colibri 8 (working tree) | 0 | 0 (6 excluded) | X8 only: new Comm pinout (~SPICS2 on 32, UART 59/61, TP1-5) | release (below) |
+| Comm Ethernet (working tree) | 0 | 0 | new pinout; 3.3 V on 2/4/72/74 | release (below) |
+| Comm LoRa | 0 | 0 | new pinout; RAK UART1 on 59/61; 3.3 V on 2/4/72/74 | U1 MPN/LCSC; note text |
+| Comm WiFi | 0 | 0 | IO8 pull-up (R2), IO2/MISO pull-up (R3), WROOM-02U-N4 (C2926676), U2 SOT-23-6 with BOM data, PCB updated | U1 value still reads `ESP32-C3-WROOM-02`; antenna in the BOM |
+| Comm RS485 | 0 | 0 | new pinout; 3.3 V on 2/4/72/74 | none |
+| Relay | 0 | 0 (2 excluded) | ERC exclusions cleaned; Q1/Q2 MPN; K1 duplicate field removed | D2; slot contacts (now Medium); PCB update (2 field warnings); ratings |
+| Connect | 0 | 0 (1 excluded) | nothing | UART direction; LDO |
+| RS485U, RS485I | 0 | 0 (excluded only) | nothing | none |
+
+**Release, High.** The new Comm pinout moves ~SPICS2 from pin 61 to pin 32, so old and new boards don't mix:
+- A Comm Ethernet built from tag `rev_B` in the new carrier: its ~SPICS2 input (pin 61) floats, and the W5500 is never
+  selected reliably.
+- A new-pinout module in a carrier built from tag `rev_C`: its ~SPICS2 input (pin 32) floats.
+
+The tags and their production files still describe the old pinout. Re-release the carrier and Comm Ethernet together
+(new revision letters or moved tags, regenerated production files) before ordering either, or order both from the old
+tags.
+
+**Relay, slot contacts (raised from Low to Medium).** Each terminal still uses one slot contact (a on 65, b on 67, c on
+41). The carrier joins all three contacts of each terminal (a: 35/47/65, c: 41/53/71). An M.2 contact is good for about
+0.5 A, while the relay switches 1 A at 30 VDC and carries 2 A. With one contact, the module is limited to 0.5 A.
+Connect 35/47/65 for a, 37/49/67 for b and 41/53/71 for c.
+
+**Relay, ratings for the site (correction to finding 6).** The G6K's 125 VAC rating doesn't apply here. The contacts go
+through a 0.5 mm pitch M.2 connector, next to 3.3 V logic, with no creepage or clearance for mains. Publish the Relay
+as SELV only: **30 VDC / 1 A resistive (0.5 A until all three contacts are used), and 24 VAC**, with no mains.
+
+**Relay, still open:** D2 is still the BAV116T-7, so replace it with the onsemi 1N4148WT (C232841). The PCB lacks the
+new Q1/Q2 MPN fields, so update it from the schematic. U2's ~WC is still open (Info).
+
+**Comm LoRa, note text.** The note still says "USART2 is not connected on carrier board". The new pinout has no USART2
+on the Comm slot: RAK UART1 is now on the test-rig UART (59/61). Suggested text: "Slot USART1 (40/42) ↔ RAK3172 UART2
+(PA2/PA3): AT commands and firmware update, used by Colibri Runtime. Slot UART (59/61) ↔ RAK3172 UART1 (PB6/PB7):
+test rig only, not connected on Colibri 8."
+
+**Comm WiFi:** the schematic is complete for ESP-Hosted. Two details remain:
+- the value field still reads the 02 while the footprint and MPN are the 02U;
+- the 02U needs an external 2.4 GHz antenna with a U.FL (IPEX MHF1) pigtail, which isn't in the BOM yet.
+
+The carrier holds ~RESET low with R126 (10 kΩ) until the firmware releases it, so EN doesn't need its own RC.
+
+**Connect:** unchanged since the 12-10 follow-up. Its TX (PA2) is on pin 59, against the TX of DII, DIU and RS485I.
+U2 is still the AMS1117 with a 10 µF ceramic.
+
+## Final re-check, 2026-12-10 (night)
+
+The designer's decisions:
+- **Compatibility:** all earlier boards are prototypes and obsolete, so compatibility with them doesn't matter.
+- **Relay:** rated 1 A, at most 36 VDC / 24 VAC (changed later; see the next section).
+- **Tags:** the 18 release tags of 2026-12-08 were removed locally and on GitHub, because changes were made before the
+  order:
+  - `rev_C` on colibri_8, AIC, AIV, AQV, DIO1, DIU, FET, MCU2, PID1, Pt1000, SSR and TRIAC1;
+  - `rev_B` on Comm Ethernet, DII, MCU6 and RS485U;
+  - `rev_A` on Pt100 and RS485I.
+
+  Older tags (2025 and 2026-09) stay. Commit hashes cited in this document and in the 12-06 review stay valid.
+
+All boards were exported again: the five under review, RS485U, RS485I, PID1, DII, DIU, Comm Ethernet and the carrier.
+ERC is 0 on all of them, except two DIU warnings that were already excluded. DRC is 0 apart from excluded entries.
+
+| Board | Changed | Status |
+|---|---|---|
+| Relay | a/b/c on all three slot contacts (35/47/65, 37/49/67, 41/53/71); D2 1N4148WT (C232841); PCB updated | U2 ~WC (below); ratings (below) |
+| Comm WiFi | value `ESP32-C3-WROOM-02U-N4` | antenna in the BOM |
+| Connect | C10 (100 nF) removed; C11, C12 (10 µF 0805) added on +3V3 | LDO (below) |
+| DII, DIU, RS485I | slot UART swapped: module RX on pin 59, TX on pin 61 | done |
+| Comm LoRa, Comm RS485, Comm Ethernet, carrier, RS485U, PID1 | nothing | LoRa: U1 MPN/LCSC, note text |
+
+**UART direction, settled.** Every board now treats slot pin 59 (`UART_TX`) as the host's or tester's TX and pin 61 as
+its RX:
+- I/O modules: DII, DIU, RS485I and PID1 have their RX on 59;
+- Connect has its TX on 59;
+- Comm slot: Comm LoRa has RAK UART1 RX on 59.
+
+The names are from the carrier's side, as on the new Comm symbols (40 = USART1_TXD). RS485U doesn't use 59/61.
+
+**Relay ratings.** Omron's maximum switching capacity curve (DC resistive) is flat at 1 A up to 30 VDC, and then falls
+with constant power to about 0.5 A at 60 VDC. At 36 VDC it allows about 0.8 A. "1 A, 36 VDC" is therefore slightly
+outside the relay's DC curve. Publish **1 A up to 30 VDC (0.8 A at 36 VDC), 1 A at 24 VAC**, resistive load, SELV
+only, or limit the DC rating to 30 V. 24 VAC at 1 A is well inside the AC curve.
+
+**Relay, ~WC.** Tie U2's ~WC (pin 7) to GND, as on every other module. Then the EEPROM is always writable, which the
+host's EEPROM service and production programming need. Left open, it depends on the input reading low, and a pin
+floating next to the I2C lines is a needless risk. The alternative is ~WC to a spare PCA9536 output with a pull-up, so
+that the firmware unlocks writes. That protects calibration data against a runaway host, but it adds a step to
+programming that no other module has, so I don't recommend it.
+
+**Connect, LDO.** The output now has three 10 µF 0805 ceramics, about 18-20 µF effective at 3.3 V. That meets the
+AMS1117's capacitance, but not its ESR: the datasheet's 22 µF is a tantalum, and the AMS1117's stability depends on
+the capacitor's ESR. More ceramic lowers the ESR further. Either check the prototype with a load step (0 → 150 mA,
+look for ringing on +3V3), or use the TLV1117LV33DCYR (C15578), which is stable with ceramic and fits the same SOT-223
+footprint. The swap costs nothing to make now.
+
+**PSM712 pinout, confirmed** from the ProTek datasheet (doc 05094): "For 7V, pin 3 is positive. For 12V, pins 1 and 2
+are positive". So pins 1/2 on the lines and pin 3 on ground give +12 V standoff for positive line voltages and −7 V for
+negative ones, as on RS485U, RS485I and Comm RS485 now. Clamping is 30 V at 30 A (positive) and 17 V at 34 A
+(negative), above the ISOW1432's −12/+15 V absolute maximum, as noted.
+
+## Check after the last changes, 2026-12-10 10:00
+
+The designer's decisions:
+- **Relay rating:** 1 A at 30 VDC, 0.5 A at 36 VDC, 1 A at 24 VAC. This is inside the G6K's curve with margin.
+- **No tantalum capacitors** in any design.
+- **Antennas** aren't in the PCBA BOM, because JLCPCB can't supply them. They are supplied with the product.
+- colibri_8's local branch `rev-c` was deleted. It held no commits that master lacks, and it was never on GitHub.
+
+Relay, Comm LoRa, Comm WiFi and Connect were exported again. ERC is 0 on all four, and DRC is 0 apart from excluded
+entries.
+
+| Board | Changed | Status |
+|---|---|---|
+| Relay | U2 ~WC (pin 7) to GND | done |
+| Comm LoRa | U1: MF RAKwireless, MPN `RAK3172-T-8-SM-I`, LCSC C19723908 | done (notes below) |
+| Connect | U2 is now the TLV1117LV33DCYR (C15578) | done |
+| Comm WiFi | no netlist change | done |
+| cmlib | `Colibri_Comm_Slot` gained SH1/SH2 (power_in), uncommitted. The carrier ties them to GND. | done |
+
+**Connect, TLV1117LV.** The pinout matches the old AMS1117 footprint: pin 1 GND, pin 2 and the tab +3V3, pin 3 +5V.
+TI specifies the part as stable with ceramic capacitors of at least 1 µF on input and output. C4 (10 µF) is on the
+input, and three 10 µF ceramics are on the output. The input comes from VBUS through D1, so it stays below the 5.5 V
+recommended maximum.
+
+**Comm LoRa, U1.**
+- The -T variant has a TCXO, which keeps the frequency stable over temperature and helps long receive windows at high
+  spreading factors.
+- RAKwireless publishes a separate RUI3 firmware image for the -T variant. A field update must use that image.
+- The schematic value `RAK3172-xx-8-SM-xI` still stands for the family. The BOM fields name the CE (EU868) part.
+  The FCC part is ordered per market, as described above.
+- The note is correct, but it is hard to read, because "USART1" means the slot's port while "UART2" means the RAK's.
+  The wiring is: slot USART1 (40/42) ↔ RAK UART2, used for AT commands and firmware updates by the Colibri Runtime;
+  slot UART (59/61) ↔ RAK UART1, test rig only. The note could say exactly that.
 
 ## Comm slot on Colibri 8 rev C (reference)
 
@@ -316,7 +567,10 @@ modules.
 - RAKwireless forum, "Does it matter which region of the RAK3172 I buy?":
   <https://forum.rakwireless.com/t/does-it-matter-which-region-of-the-rak3172-i-buy/8615>; store page
   <https://store.rakwireless.com/products/wisduo-lpwan-module-rak3172>
+- ESP-Hosted (esp-hosted-mcu), Getting Started: MCU, SPI full-duplex pin tables:
+  <https://github.com/espressif/esp-hosted-mcu/blob/main/docs/getting-started-mcu.md>
+- TI TLV1117LV datasheet; LCSC C15578 (TLV1117LV33DCYR), C232841 (onsemi 1N4148WT).
 - ProTek PSM712 datasheet (revisions disagree on clamping figures; use the current one from protekdevices.com).
 - Omron G6K datasheet: <https://omronfs.omron.com/en_US/ecb/products/pdf/en-g6k.pdf>
 - TI ISOW1432 datasheet: <https://www.ti.com/lit/ds/symlink/isow1432.pdf>
-- LCSC listings: C3646935, C3646939, C47190, C526441, C1671, C43368, C19723905.
+- LCSC listings: C3646935, C3646939, C47190, C526441, C1671, C43368, C19723905, C19723908.
