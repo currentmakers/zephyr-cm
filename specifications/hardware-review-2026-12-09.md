@@ -25,6 +25,9 @@ designer).
 | Relay | rev A (`57bbf0b`) | 0 (17 excluded) | 0 (3 excluded) | **coil polarity reversed (High), 47 pF capacitors as resistors (High)**, wrong LED part |
 | Connect | rev A (working tree, `6a19312`) | 0 | 0 (1 excluded) | no I2C to the slot; UART direction |
 
+This table is the state on 2026-12-09. The sections below follow the fixes in order. The last dated one,
+"Production files before the JLCPCB order", gives the released tags of all 24 products in the December order.
+
 ## Re-check after the designer's fixes (same day)
 
 All five boards were exported and checked again from their working trees, together with RS485U and RS485I for the
@@ -387,6 +390,77 @@ ABM8-272-T3 with 15 pF and 1 k; RUN with 100 nF; BOOT0 → Q1 → 1 k → QSPI_S
 unchanged from rev A and verified on the bench; USB now on In1.Cu, 0.2 mm, 25 mm (rev A 31 mm).
 
 Rev B is ready to order.
+
+## Production files before the JLCPCB order, 2026-12-10 (afternoon)
+
+All 24 products of the December order (`business/procurement/cm-specification-2026-dec.csv`) were checked from
+their committed production files: Colibri 8, MCU2, MCU6, MCU7, AIC, AIV, AQV, DII, DIO1, DIU, FET, PID1, Pt100,
+Pt1000, Relay, RS485I, RS485U, SSR, TRIAC1, Connect and the four Comm modules.
+
+**Method.** For each product:
+- git: the working tree is clean, and HEAD, `origin/master` and the `rev_X` tag on GitHub are the same commit;
+- Gerbers and drill files were exported again with the options of `kicad-tools/create-prod-files.sh`
+  (`--use-drill-file-origin --no-protel-ext`, `--drill-origin plot`) and compared with the committed zip;
+- schematic parity (DRC `--schematic-parity`), which the script doesn't run;
+- the Gerber zip has every copper layer, both masks, both silks, Edge.Cuts and the drill file;
+- BOM against the placement file: every BOM designator is placed, the quantities match, no duplicates, every LCSC
+  number is a valid `C…`; parts missing from the BOM are only solder jumpers, logos, DIN-rail adapters, net ties,
+  standoffs and Connect's DNP R6/J3;
+- the QR-mark text names the right product.
+
+ERC and DRC entries marked as excluded were not counted.
+
+**Found and fixed by the designer:**
+
+| Product | Finding | Fix |
+|---|---|---|
+| Comm LoRa, Comm RS485, Comm WiFi | **High:** board 1.6 mm thick. The `M.2-KEY-E-22x42mm` edge needs 0.8 mm, as on every other module (Comm Ethernet went from 1.6 to 0.8 mm at rev B). | stackup 0.8 mm |
+| Comm WiFi | BOM line AE1 (antenna) with no LCSC number and no placement | AE1 removed (antennas ship with the product) |
+| DIO1 | BOM line J1 (its own M.2 edge) with no LCSC number | J1 excluded from BOM and placement |
+| Relay | silkscreen `${FAMILY} ${MODEL}` read "Colibri Fallback": `MODEL` in the `.kicad_pro` was still `Fallback` | `MODEL` = Relay |
+| all four Comm modules | no revision on the silkscreen (`${FAMILY}\n${MODEL}` only), and the page settings had no revision | revision on the silk and in the page settings |
+
+The six changed products were regenerated with the script, committed and tagged. Four existing tags were moved
+(force-pushed):
+
+| Product | Tag | Commit |
+|---|---|---|
+| Comm Ethernet | `rev_B` (moved) | `a30d268` |
+| Comm LoRa | `rev_A` (moved) | `341fd7d` |
+| Comm RS485 | `rev_A` (moved) | `37c15cf` |
+| Comm WiFi | `rev_A` (new) | `ab89a38` |
+| DIO1 | `rev_C` (new) | `5222187` |
+| Relay | `rev_A` (moved) | `5a05ad5` |
+
+After that all 24 passed every check above, and all four Comm production specs say 0.8 mm.
+
+**Info, for the order:**
+- *Thickness in the JLC form:* Colibri 8's prodspec says 1.5584 mm (order 1.6 mm), and TRIAC1's says 0.799999 mm
+  (order 0.8 mm).
+- *Parts on both sides:* Comm Ethernet (RJ45), Comm LoRa (RAK3172), Comm RS485 (U12, J1), Comm WiFi (ESP32),
+  Relay (K1), RS485I (U1, D1).
+- *Through-hole parts in the BOM:* Colibri 8 (Phoenix terminals, fuse holder) and Connect (USB-C).
+- *Minimum hole:* 0.2 mm on Comm WiFi and DIO1, 0.4 mm on Pt100, 0.3 mm on the rest.
+- *The same part under different LCSC numbers* (only matters for stock):
+
+  | Part | LCSC numbers |
+  |---|---|
+  | W25Q128JVS | Colibri 8 C113767; MCUs C97521 |
+  | LM358 | AIV C5423; AQV, PID1 C7950 |
+  | SMAJ26A | AIV C2848697; AQV, PID1 C148225 |
+  | 10 kΩ 0603 | DIO1 C98220; others C25804 |
+  | 10 µF 1206 | Colibri 8 C13585; DIO1 C89632 |
+  | 100 nF 0402 | Comm Ethernet C307331; MCU6, MCU7 C1525 |
+
+- Not checked: LCSC stock and the CPL rotations (JLC's order flow shows both).
+
+**Comm LoRa, U1 variant (Design, correction to item 3 under "Comm LoRa rev A").** The BOM has the
+RAK3172-T-**8**-SM-I. RAKwireless' datasheet ordering table assigns the `-8-` SKUs to "8XX MHz for
+RU864/IN865/EU868" and the `-9-` SKUs to "9XX MHz for US915/AU915/KR920/AS923". The statement that the two are the
+same hardware comes from a RAK staff post on the forum (January 2023: "Otherwise they are identical", the difference
+being the CE/UKCA or FCC/IC label), not from the datasheet. So a `-8` part set to AS923 with `AT+BAND` will most likely
+work, but it is outside the documented ordering and outside its certification for that band. For boards meant for
+AS923 (Indonesia and most of Southeast Asia) or US915, order the RAK3172-T-9-SM-I (SKU 306052).
 
 ## Comm slot on Colibri 8 rev C (reference)
 
