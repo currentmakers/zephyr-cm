@@ -1,0 +1,22 @@
+/*
+ * Copyright (c) 2026 CurrentMakers
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * USART1 on PA0/PA1 = the slot's test-rig UART (pin 61 module TX, pin 59
+ * module RX; not connected on Colibri 8): the console. DII, DIU and PID1.
+ */
+
+/ {
+	chosen {
+		zephyr,console = &usart1;
+		zephyr,shell-uart = &usart1;
+	};
+};
+
+&usart1 {
+	pinctrl-0 = <&usart1_tx_pa0 &usart1_rx_pa1>;
+	pinctrl-names = "default";
+	current-speed = <115200>;
+	status = "okay";
+};

@@ -232,3 +232,19 @@ From the wiki page Colibri_EEPROM_Layout. The canonical source is `colibri-io-ee
 | 0x10000 | co-MCU vendor area (64 kB) |
 
 Vendor/model IDs: CurrentMakers = 1. Colibri 3a = 1024, Colibri 8 = 1025, Colibri 8e = 1026.
+
+I/O module model IDs (vendor 1). The list is on the wiki's
+[Colibri EEPROM Layout](https://stm32world.com/wiki/Colibri_EEPROM_Layout) page, which is the registry: add a new
+module there first. Pt100 and Relay were added on 2026-12-18:
+
+| ID | Module | ID | Module | ID | Module |
+|---:|---|---:|---|---:|---|
+| 0 | Experiment | 6 | DIU | 12 | RS485U |
+| 1 | AIV | 7 | DP1 | 13 | SSR |
+| 2 | AIC | 8 | FET | 14 | TRIAC1 |
+| 3 | AQV | 9 | PID1 | 15 | Pt100 |
+| 4 | DII | 10 | Pt1000 | 16 | Relay |
+| 5 | DIO1 | 11 | RS485I | | |
+
+Modules with an STM32C071 co-processor (DII, DIU, PID1, RS485U) answer on the slot I2C at 0x28
+(`colibri-drivers/include/coprocessor/coprocessor.h`).

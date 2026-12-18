@@ -1,0 +1,10 @@
+/*
+ * Copyright (c) 2026 CurrentMakers
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * colibri_carrier_noflash on colibri_mcu2: the same on-module W25Q128 layout
+ * as on colibri_mcu6 (same flash, same node label), 8 x 2 MiB partitions.
+ */
+
+#include "colibri_mcu6.overlay"

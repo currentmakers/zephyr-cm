@@ -1,0 +1,16 @@
+identifier: colibri_mcu2
+name: Colibri MCU2
+type: mcu
+arch: arm
+toolchain:
+  - zephyr
+ram: 640
+flash: 1024
+supported:
+  - gpio
+  - i2c
+  - spi
+  - uart
+  - usb_device
+  - rtc
+vendor: currentmakers

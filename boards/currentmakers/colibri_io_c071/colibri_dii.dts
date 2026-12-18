@@ -1,0 +1,26 @@
+/*
+ * Copyright (c) 2026 CurrentMakers
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Colibri DII rev B (netlist 7edb77e): 2 isolated digital inputs. Each input
+ * drives an EL357N opto-coupler whose transistor pulls the MCU pin low when
+ * the input is energised; the pin is pulled up through the input's indicator
+ * LED (470 Ω), so a low pin also lights it.
+ *   input 1: terminals a/b -> U4 -> PA8
+ *   input 2: terminals c/d -> U5 -> PB3
+ */
+
+/dts-v1/;
+#include "colibri_io_c071.dtsi"
+#include "test_rig_uart.dtsi"
+
+/ {
+	model = "CurrentMakers Colibri DII";
+	compatible = "currentmakers,colibri-dii";
+
+	zephyr,user {
+		input-gpios = <&gpioa 8 GPIO_ACTIVE_LOW>,
+			      <&gpiob 3 GPIO_ACTIVE_LOW>;
+	};
+};

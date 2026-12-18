@@ -1,0 +1,55 @@
+/*
+ * Copyright (c) 2026 CurrentMakers
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * What the STM32C071KBT6N I/O modules (DII, DIU, PID1, RS485U) share, from
+ * their rev B/C netlists (2026-12-18):
+ *   PA9/PA10   I2C1 SCL/SDA = slot I2C (pins 60/58), shared with the module
+ *              EEPROM. The co-processor is an I2C target here.
+ *   PA4-PA7    SPI1 NSS/SCK/MISO/MOSI = slot ~CS0/SCLK/MISO/MOSI (pins
+ *              9/8/12/10), unused so far.
+ *   PA13/PA14  SWDIO/SWCLK (slot pins 32/22, the test rig).
+ *   PF2        NRST = slot ~RESET (pin 52).
+ * No crystal: SYSCLK is the 48 MHz HSI.
+ */
+
+#include <st/c0/stm32c071Xb.dtsi>
+#include <st/c0/stm32c071kbtxn-pinctrl.dtsi>
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/i2c/i2c.h>
+
+/ {
+	chosen {
+		zephyr,sram = &sram0;
+		zephyr,flash = &flash0;
+	};
+
+	aliases {
+		watchdog0 = &iwdg;
+	};
+};
+
+&clk_hsi {
+	hsi-div = <1>;
+	status = "okay";
+};
+
+&rcc {
+	clocks = <&clk_hsi>;
+	clock-frequency = <DT_FREQ_M(48)>;
+	ahb-prescaler = <1>;
+	apb1-prescaler = <1>;
+};
+
+/* The slot I2C: the host talks to the co-processor here (target mode). */
+slot_i2c: &i2c1 {
+	pinctrl-0 = <&i2c1_scl_pa9 &i2c1_sda_pa10>;
+	pinctrl-names = "default";
+	clock-frequency = <I2C_BITRATE_FAST>;
+	status = "okay";
+};
+
+&iwdg {
+	status = "okay";
+};

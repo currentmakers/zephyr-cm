@@ -17,8 +17,11 @@ It was extracted from the KiCad netlists and is more reliable than the older DTS
 ```
 zephyr/module.yml                       module definition: board_root=., shield_root=., dts_root=., depends on ws2812b-pwm
 dts/bindings/                           Colibri devicetree bindings (colibri,slot-control, colibri,status-leds)
+boards/currentmakers/colibri_mcu2/      MCU2 (STM32H562RGT6): builds (2026-12-18), not yet run on hardware
 boards/currentmakers/colibri_mcu6/      MCU6 (STM32H735RGV6): bring-up on Colibri 8 rev B
 boards/currentmakers/colibri_mcu7/      MCU7 (RP2350A, Cortex-M33): target colibri_mcu7/rp2350a/m33, runs on Colibri 8 rev B (2026-12-10)
+boards/currentmakers/colibri_io_c071/   the STM32C071 co-processors of I/O modules: colibri_dii, colibri_diu, colibri_pid1,
+                                        colibri_rs485u (2026-12-18, build only); firmware in colibri-drivers/firmware/
 boards/currentmakers/streamline_*/      Streamline product line (a different form factor), unrelated drafts; not in scope
 boards/shields/colibri_carrier/         Colibri 8 rev B carrier (TCA9548A mux, TCA6424A expander, flash, WS2812, EEPROMs)
                                         SoC-independent; LED_STATUS driver per board in boards/colibri_carrier/<board>.*
@@ -29,7 +32,8 @@ samples/ethernet/                       Ethernet + /carrier bring-up app for the
 specifications/                         plans, hardware reference, findings, task list, bench tools
 ```
 
-Board targets: `colibri_mcu6` and `colibri_mcu7/rp2350a/m33` exist; `colibri_mcu2` is to come.
+Board targets: `colibri_mcu2`, `colibri_mcu6` and `colibri_mcu7/rp2350a/m33`. I/O-module co-processors: `colibri_dii`, `colibri_diu`, `colibri_pid1`,
+`colibri_rs485u`.
 
 Board files that Zephyr matches by name (app `boards/`, shield `boards/<shield>/`) use the full qualified name for
 MCU7: `colibri_mcu7_rp2350a_m33.overlay` / `.conf`. Plain `colibri_mcu7.*` is not picked up.
@@ -91,7 +95,8 @@ In `~/dev/currentmakers/colibri_8/`:
 - SoC-specific glue, such as WS2812 DMA/PIO, goes in per-board shield overlays:
   `boards/shields/<dir>/boards/<shield>/<board>.overlay` (and `.conf`). Not `boards/<board>.overlay`: that one is
   applied once for every shield in the directory, so colibri_carrier_noflash would apply it a second time.
-- Carrier revisions are separate shield variants. Rev C behaviour never goes into the rev B shield.
+- One carrier revision at a time. `colibri_carrier` describes rev B until rev C boards arrive; then it is changed to rev C
+  in place, and rev B is dropped (decided 2026-12-18). No rev C changes before the hardware is here.
 - The TCA6424A uses a linear GPIO index in Zephyr: port pin `Pxy` is index `8*x + y`.
 - Init priorities matter: I2C → TCA954x root → channels → TCA6424A → SPI → SPI-NOR. See `colibri_carrier.conf`, and
   don't reorder them casually.

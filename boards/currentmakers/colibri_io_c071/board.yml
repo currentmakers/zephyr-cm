@@ -1,0 +1,27 @@
+# The I/O modules with an STM32C071KBT6N co-processor. Each module is its own
+# board: the MCU and its slot wiring are shared (colibri_io_c071.dtsi), the
+# module's own circuits are not.
+boards:
+  - name: colibri_dii
+    full_name: Colibri DII (STM32C071 co-processor)
+    vendor: currentmakers
+    socs:
+      - name: stm32c071xx
+
+  - name: colibri_diu
+    full_name: Colibri DIU (STM32C071 co-processor)
+    vendor: currentmakers
+    socs:
+      - name: stm32c071xx
+
+  - name: colibri_pid1
+    full_name: Colibri PID1 (STM32C071 co-processor)
+    vendor: currentmakers
+    socs:
+      - name: stm32c071xx
+
+  - name: colibri_rs485u
+    full_name: Colibri RS485U (STM32C071 co-processor)
+    vendor: currentmakers
+    socs:
+      - name: stm32c071xx

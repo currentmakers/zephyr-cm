@@ -1,0 +1,31 @@
+/*
+ * Copyright (c) 2026 CurrentMakers
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Colibri DIU rev C (netlist cacfc98): 4 digital inputs, not isolated, for
+ * contacts to G (pull-up only). Each terminal is pulled up to +12 V (10 k
+ * through a BAW56); a 100k/56k divider drives a 2N7002 that pulls the MCU
+ * pin low while the terminal is high. A closed contact lets the pin rise
+ * (10 k to +3V3), which also lights the indicator through an AO3400A.
+ *   input 1: terminal a -> PA8
+ *   input 2: terminal b -> PB3
+ *   input 3: terminal c -> PB4
+ *   input 4: terminal d -> PB5
+ */
+
+/dts-v1/;
+#include "colibri_io_c071.dtsi"
+#include "test_rig_uart.dtsi"
+
+/ {
+	model = "CurrentMakers Colibri DIU";
+	compatible = "currentmakers,colibri-diu";
+
+	zephyr,user {
+		input-gpios = <&gpioa 8 GPIO_ACTIVE_HIGH>,
+			      <&gpiob 3 GPIO_ACTIVE_HIGH>,
+			      <&gpiob 4 GPIO_ACTIVE_HIGH>,
+			      <&gpiob 5 GPIO_ACTIVE_HIGH>;
+	};
+};

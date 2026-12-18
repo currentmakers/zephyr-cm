@@ -1,0 +1,53 @@
+/*
+ * Copyright (c) 2026 CurrentMakers
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Colibri PID1 rev C (netlist aa00efe): a PID regulator with a Pt1000 input
+ * and a 0-10 V output, run by the co-processor.
+ *   SPI2 PB8 SCK, PB6 MISO, PB7 MOSI, PB9 ~CS (GPIO): MAX31865 (U2), 2-wire
+ *        Pt1000 on terminals a/b, reference R1 = 3.9 kΩ 0.1 %; ~DRDY on PB0.
+ *   I2C2 PB3 SCL, PB4 SDA (3.3 k pull-ups): MCP4725A0 (U3), A0 = GND = 0x60,
+ *        REF3040 4.096 V; output /2 x 5.12 (LM358) to terminal d, 10.49 V
+ *        full scale.
+ *   PA2 (ADC1_IN2): read-back of terminal d through 30k/10k (/4).
+ */
+
+/dts-v1/;
+#include "colibri_io_c071.dtsi"
+#include "test_rig_uart.dtsi"
+
+/ {
+	model = "CurrentMakers Colibri PID1";
+	compatible = "currentmakers,colibri-pid1";
+
+	zephyr,user {
+		drdy-gpios = <&gpiob 0 GPIO_ACTIVE_LOW>;
+	};
+};
+
+rtd_spi: &spi2 {
+	pinctrl-0 = <&spi2_sck_pb8 &spi2_miso_pb6 &spi2_mosi_pb7>;
+	pinctrl-names = "default";
+	cs-gpios = <&gpiob 9 GPIO_ACTIVE_LOW>;
+	status = "okay";
+
+	rtd: max31865@0 {
+		compatible = "maxim,max31865";
+		reg = <0>;
+		spi-max-frequency = <1000000>;
+		resistance-at-zero = <1000>;
+		resistance-reference = <3900>;
+		filter-50hz;
+		/* Read directly by the firmware (SPI mode 1); the node documents
+		 * the circuit, and its sensor driver is not enabled. */
+		status = "disabled";
+	};
+};
+
+dac_i2c: &i2c2 {
+	pinctrl-0 = <&i2c2_scl_pb3 &i2c2_sda_pb4>;
+	pinctrl-names = "default";
+	clock-frequency = <I2C_BITRATE_FAST>;
+	status = "okay";
+};

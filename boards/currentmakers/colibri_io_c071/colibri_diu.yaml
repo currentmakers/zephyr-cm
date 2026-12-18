@@ -1,0 +1,12 @@
+identifier: colibri_diu
+name: Colibri DIU (STM32C071)
+type: mcu
+arch: arm
+toolchain:
+  - zephyr
+ram: 24
+flash: 128
+supported:
+  - gpio
+  - i2c
+vendor: currentmakers

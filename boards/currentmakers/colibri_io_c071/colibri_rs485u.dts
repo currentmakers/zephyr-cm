@@ -1,0 +1,36 @@
+/*
+ * Copyright (c) 2026 CurrentMakers
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Colibri RS485U rev B (netlist d8a454e): 2 non-isolated RS-485 ports, each an
+ * SP3485 half-duplex transceiver with DE and ~RE joined, driven by the
+ * USART's hardware DE:
+ *   port 1: USART1 PA0 TX, PA1 RX, PA12 DE -> U2 -> terminals a (A) / b (B)
+ *   port 2: USART2 PA2 TX, PA3 RX, PB9 DE  -> U5 -> terminals c (A) / d (B)
+ * No console: PA0/PA1, the test-rig UART on the other modules, are port 1.
+ */
+
+/dts-v1/;
+#include "colibri_io_c071.dtsi"
+
+/ {
+	model = "CurrentMakers Colibri RS485U";
+	compatible = "currentmakers,colibri-rs485u";
+};
+
+rs485_1: &usart1 {
+	pinctrl-0 = <&usart1_tx_pa0 &usart1_rx_pa1 &usart1_de_pa12>;
+	pinctrl-names = "default";
+	current-speed = <9600>;
+	de-enable;
+	status = "okay";
+};
+
+rs485_2: &usart2 {
+	pinctrl-0 = <&usart2_tx_pa2 &usart2_rx_pa3 &usart2_de_pb9>;
+	pinctrl-names = "default";
+	current-speed = <9600>;
+	de-enable;
+	status = "okay";
+};

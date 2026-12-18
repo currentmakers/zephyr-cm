@@ -50,20 +50,27 @@ ARMv8-M like MCU7, so it surfaces the ARMv8-M MPU work.
 
 ## Phase 2a: Colibri MCU2 (STM32H562RGT6)
 
-- [ ] **T2a.1 Board skeleton** `boards/currentmakers/colibri_mcu2/`: `board.yml` (soc `stm32h562xx`), `Kconfig.colibri_mcu2`,
+- [x] **T2a.1 Board skeleton** *(done 2026-12-18: runners stm32cubeprogrammer (default), openocd `stm32h5x`, pyocd
+  `stm32h562rgtx`, jlink; not yet run on hardware)* `boards/currentmakers/colibri_mcu2/`: `board.yml` (soc `stm32h562xx`), `Kconfig.colibri_mcu2`,
   `board.cmake` (stlink_gdbserver, openocd `stm32h5x`, jlink `STM32H562RG`, stm32cubeprogrammer), `support/openocd.cfg`,
   `colibri_mcu2.yaml` (twister metadata). *(cm)*
-- [ ] **T2a.2 DTS** using `st/h5/stm32h562Xg.dtsi` and `stm32h562rgtx-pinctrl.dtsi` with the pin map from
+- [x] **T2a.2 DTS** *(done 2026-12-18, pins checked against the rev C netlist `b4826e8`. Changes from the plan below: USB
+  is clocked from PLL3 Q = 48 MHz off the crystal, because Zephyr has no CRS support for the H5 (only C0/G0/U0); SRAM1-3
+  are merged into one 640 KB `zephyr,sram`; LSE drive 2 for the 12.5 pF Q13FC135; RTC on LSE, IWDG enabled. Blinky,
+  the bench shell, `samples/ethernet` and colibri-runtime build, with no DT warnings.)* using `st/h5/stm32h562Xg.dtsi` and `stm32h562rgtx-pinctrl.dtsi` with the pin map from
   hardware-reference §1–2. Clocks: HSE 16 MHz → PLL1 250 MHz SYSCLK, HSI48 + CRS for USB, LSE for the RTC. Peripherals:
   USART1/2, I2C1, SPI1 with W25Q128 (CS PB2, reset PB0, WP PB1) and partitions, TIM3_CH2 PWM, `usb` (device-FS), dual LED,
   slot-count inputs, connector nexus. *(cm)* Depends on T1.1.
   Done when: `west build -b colibri_mcu2 samples/basic/blinky` builds with no DT warnings.
-- [ ] **T2a.3 TrustZone stance.** *(cm)* Build as a secure-only image with TZEN=0 (the default option bytes). Document how to
+- [~] **T2a.3 TrustZone stance.** *(cm)* 2026-12-18: the board builds without TF-M, for TZEN = 0 (noted in the defconfig).
+  Still to document: checking the option bytes with STM32CubeProgrammer. Build as a secure-only image with TZEN=0 (the default option bytes). Document how to
   check the option bytes with STM32CubeProgrammer.
 - [ ] **T2a.4 Bring-up on hardware** *(hw)*: console on USART2 at 921600, blinky on both LEDs, the MCU flash JEDEC ID read,
   LittleFS mounted on `/mcu`, CDC-ACM enumerates, MCUmgr `echo` over CDC.
   Done when: the bring-up checklist (T6.3) passes on a Colibri 8 rev B carrier (or a bare module).
-- [ ] **T2a.5 WS2812 on H5 GPDMA.** *(ws)* Port or verify the zephyr-ws2812b-pwm STM32 backend for GPDMA (`st,stm32u5-dma`
+- [~] **T2a.5 WS2812 on H5 GPDMA.** *(ws)* 2026-12-18: the backend's Kconfig accepts `DMA_STM32U5`, and the carrier
+  shield's `colibri_mcu2.overlay` uses GPDMA1 channel 7, request 81 (TIM3_UP), TIM3 prescaler 0. Builds; not run on
+  hardware. Port or verify the zephyr-ws2812b-pwm STM32 backend for GPDMA (`st,stm32u5-dma`
   cells, TIM3_UP request). Depends on T2a.2.
   Done when: all 9 carrier LEDs show the correct colours, with no flicker during SPI and I2C load.
 
@@ -245,8 +252,8 @@ ARMv8-M like MCU7, so it surfaces the ARMv8-M MPU work.
   (U7, which owns P00) and the HDC2010 (U6), so ch0 pull-ups must stay on +3V3, and those would back-feed a
   switched-off comm rail. **Rev C: no comm power switch at all**: X8 3.3 V hard-wired to +3V3, the MOSFETs and
   R126/R127 go, ch0 keeps R58/R59 on +3V3, P00 controls nothing. Firmware: on rev B nothing switches P00 off, and
-  colibri-runtime's `slot_set_power_state()` must refuse slot 0 (not changed yet). The future rev C shield variant
-  has no comm power line: `colibri_comm_ethernet.c` must then skip the power-up step (pwr0 absent or not a power
+  colibri-runtime's `slot_set_power_state()` must refuse slot 0 (not changed yet). On rev C (when the carrier shield is
+  changed over to it; no separate variant) there is no comm power line: `colibri_comm_ethernet.c` must then skip the power-up step (pwr0 absent or not a power
   enable), and the runtime's slot-indexed `pwr_pins[]` needs a placeholder or its own handling for slot 0. The power-cycle rules above apply
   to slots 1-7 only.
   Original scope: *(cm)* The W5500 must be powered (P00) and released from reset (P10)
@@ -273,7 +280,8 @@ ARMv8-M like MCU7, so it surfaces the ARMv8-M MPU work.
 
 - [~] **T5.1 Per-board overlays in the runtime** (`boards/colibri_mcu{2,6,7}.overlay`). 2026-12-03: the old `app.overlay` (which
   had also been applied to MCU6, putting the kernel RAM and the arena in DTCM) is gone, and
-  `boards/colibri_mcu6.overlay`/`.conf` exist. MCU2 and MCU7 to come.
+  `boards/colibri_mcu6.overlay`/`.conf` exist. MCU7 since 2026-12-10. MCU2 since 2026-12-18: arena at the top 64 KB of
+  the 640 KB SRAM (0x20090000), kernel 576 KB; links (flash 588 KB, RAM 179 KB with Comm Ethernet).
 - [ ] **T5.2 Code arena on ARMv8-M** (H562, RP2350): the MCU6 layout (arena above the kernel SRAM, outside every static
   MPU region, G1) in each board overlay; verify on hardware that a slot driver runs there.
 - [~] **T5.3 Code arena on Cortex-M7** (H735): place it in ITCM or AXI SRAM, clean the D-cache and invalidate the I-cache after
@@ -288,6 +296,40 @@ ARMv8-M like MCU7, so it surfaces the ARMv8-M MPU work.
 - [ ] **T5.6 Modbus/RS-485 for rev B**: remove the PB12/PB15 usage and route Modbus through the comm module abstraction (T4.6/T4.7).
 - [ ] **T5.7 MCUmgr over UDP** (SMP UDP transport) once Ethernet works.
 - [ ] **T5.8 Footprint report.** Flash/RAM per board compared with the T0.3 baseline. Every target must leave room for Hakkas and Lua (at least 512 KB SRAM per module).
+
+## Phase 5b: I/O modules of the December 2026 order *(dr = colibri-drivers)*
+
+The module drivers for the boards that arrive in January 2027, written before the hardware (2026-12-18). None of them
+has run on hardware yet. Each one is done when it runs on its module in a Colibri 8 slot.
+
+- [~] **T5b.1 I2C/SPI output and DAC drivers** *(dr)*: FET rev C (TCA6408A 0x20), SSR rev C, Relay rev A and TRIAC1 rev C
+  (PCA9536 0x41, `common/pca9536-outputs.c`; SSR's old channel off-by-one fixed), AQV rev C (2 × MCP4725, power-on value
+  set to 0 V). Build.
+- [~] **T5b.2 RTD drivers** *(dr)*: Pt1000 rev C (2 × MAX31865) and Pt100 rev A (1 × MAX31865, 3-wire output channel) on
+  `common/max31865.c`, which uses the new `spi_configure` host call (mode 1; colibri-sdk, colibri-runtime). Build.
+- [~] **T5b.3 STM32C071 boards** *(cm)*: `colibri_dii`, `colibri_diu`, `colibri_pid1` and `colibri_rs485u` in
+  `boards/currentmakers/colibri_io_c071/`, pins from the netlists. Build.
+- [~] **T5b.4 DII/DIU** *(dr)*: co-processor firmware (`firmware/digital-inputs`: state, count, frequency, duty per input)
+  and the host driver over the I2C register protocol at 0x28. Build.
+- [~] **T5b.5 PID1** *(dr)*: co-processor firmware (`firmware/pid1`: MAX31865 + MCP4725 + the PID core) and the host
+  driver. Build. The PID core is hakkas' `process/PID` ported (decided 2026-12-18), identical to the block over 600 000
+  random closed-loop steps (`firmware/common/tests/compare_hakkas.c`).
+- [ ] **T5b.6 RS485U** (use cases from the user, 2026-12-18): first, connecting dumb remote I/O modules **in the same
+  cabinet** (a different cabinet needs the RS485I, for common-mode reasons). Later perhaps: passively monitoring and
+  mapping existing Modbus traffic, a bridge between two nets, and a multiple-master switch (as in Exomatic EXO3377).
+  Its board exists. Equipment descriptor + project file and the high/normal/low scan order decided (2026-12-18); the
+  rest is in `colibri-manifest/modbus-remote-io.md`. Steps 1 and 2 (2026-12-18): the co-processor
+  firmware (`colibri-drivers/firmware/rs485u`: two Modbus RTU masters, the scheduler, the command protocol; host
+  tests). Step 3 (2026-12-18): colibri-runtime compiles the site and equipment descriptors
+  (`/carrier/modbus/`), loads the co-processor, publishes values and online state, and writes outputs
+  (`colibri-runtime/src/modbus/`; PC tests against the firmware's protocol code). Step 4 (2026-12-18, decided with
+  the user): the devices' ports in Hakkas, flat under the RS485U, `ioN-<device>.<variable>` (`.set` for writes,
+  `.online`, `.fault` per device); Hakkas' port limit raised to 1024. Next: checked example equipment descriptors,
+  and a bench test with real hardware.
+- [x] **T5b.7 One PID**: decided 2026-12-18: hakkas' `process/PID` is the reference (the user's Java PID, itself from
+  Beauregard's), and PID1 runs a port of it. No proportional-on-measurement for now.
+- [ ] **T5b.8 Calibration tools** for PID1 (`pid1-calibration.h`: DAC k, RTD k/m) and Pt100 in
+  `colibri-runtime/tools/`.
 
 ## Phase 6: Quality, CI and delivery
 
