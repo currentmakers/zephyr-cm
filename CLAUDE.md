@@ -46,6 +46,9 @@ west flash -r stm32cubeprogrammer      # connect-under-reset (NRST is wired)
 openocd -f zephyr-cm/boards/currentmakers/colibri_mcu6/support/openocd.cfg
 ```
 
+The runner uses SWD at 480 kHz (`board.cmake`): through the hybridlink probe in stlink mode the H735 does not answer
+at the default clock ("Unable to get core ID", 2026-12-18).
+
 ## MCU7 flashing
 
 `west flash` uses **pyOCD** (`--target=rp2350`) through any CMSIS-DAP probe. On the bench that is the Jolt Connect
