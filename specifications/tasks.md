@@ -256,6 +256,9 @@ ARMv8-M like MCU7, so it surfaces the ARMv8-M MPU work.
   changed over to it; no separate variant) there is no comm power line: `colibri_comm_ethernet.c` must then skip the power-up step (pwr0 absent or not a power
   enable), and the runtime's slot-indexed `pwr_pins[]` needs a placeholder or its own handling for slot 0. The power-cycle rules above apply
   to slots 1-7 only.
+  **Cold start (2026-12-25):** after a power-on the W5500 driver's single check, a few milliseconds after its ~RST pulse,
+  came too early (init -ENODEV, no network until an MCU reset). `colibri_comm_ethernet.c` now releases ~RST and waits up
+  to 2 s for the chip's version (VERSIONR) before the driver starts. Verified on the bench with a full power cut.
   Original scope: *(cm)* The W5500 must be powered (P00) and released from reset (P10)
   **before** the `eth_w5500` driver initialises. Either control it with init priorities after TCA6424A, or use a regulator node
   (`regulator-fixed` on TCA idx 0) referenced by the W5500.

@@ -17,19 +17,30 @@
  *     the carrier powered left the W5500 stuck until a full power-off (T4.3),
  *     which is why the slot power node is not "gpio-leds" any more.
  *  3. Wait for POWER_3V3 on the module to settle (rev C has a pull-down, so the
- *     slot really is switched on here). The W5500 driver then pulses ~RST
- *     (TCA6424A P10) itself.
+ *     slot really is switched on here).
+ *  4. Release ~RST (TCA6424A P10) and wait until the W5500 answers with its
+ *     version. The driver pulses ~RST itself, but then checks the chip once,
+ *     a few milliseconds later, and gives up for good: seen on 2026-12-25
+ *     after a power-on (init -ENODEV, no network), while an MCU reset with
+ *     the carrier powered worked.
  */
 
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/hwinfo.h>
+#include <zephyr/drivers/spi.h>
 #include <zephyr/net/ethernet.h>
 #include <zephyr/init.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
 
 #define COMM_SLOT_POWER_SETTLE_MS 10
+
+/* Without a comm module in the slot, the boot is delayed by the whole wait. */
+#define W5500_READY_TIMEOUT_MS 2000
+#define W5500_READY_POLL_MS    10
+#define W5500_VERSIONR         0x0039
+#define W5500_VERSION          0x04
 
 #ifdef CONFIG_ETH_INIT_PRIORITY
 BUILD_ASSERT(CONFIG_ETH_INIT_PRIORITY > 91,
@@ -45,6 +56,57 @@ BUILD_ASSERT(!DT_NODE_HAS_COMPAT(DT_PARENT(DT_NODELABEL(pwr0)), gpio_leds),
 static const struct gpio_dt_spec spics1 = GPIO_DT_SPEC_GET(DT_NODELABEL(slot_spi_sel0), gpios);
 static const struct gpio_dt_spec spics2 = GPIO_DT_SPEC_GET(DT_NODELABEL(slot_spi_sel1), gpios);
 static const struct gpio_dt_spec comm_power = GPIO_DT_SPEC_GET(DT_NODELABEL(pwr0), gpios);
+static const struct gpio_dt_spec w5500_reset = GPIO_DT_SPEC_GET(DT_NODELABEL(w5500), reset_gpios);
+static const struct spi_dt_spec w5500_spi =
+	SPI_DT_SPEC_GET(DT_NODELABEL(w5500), SPI_WORD_SET(8));
+
+static int w5500_read_version(uint8_t *version)
+{
+	/* Address, then the control byte: common registers, read. */
+	uint8_t tx[4] = {W5500_VERSIONR >> 8, W5500_VERSIONR & 0xff, 0x00, 0x00};
+	uint8_t rx[4] = {0};
+	const struct spi_buf tx_buf = {.buf = tx, .len = sizeof(tx)};
+	const struct spi_buf rx_buf = {.buf = rx, .len = sizeof(rx)};
+	const struct spi_buf_set tx_set = {.buffers = &tx_buf, .count = 1};
+	const struct spi_buf_set rx_set = {.buffers = &rx_buf, .count = 1};
+	int ret = spi_transceive_dt(&w5500_spi, &tx_set, &rx_set);
+
+	*version = rx[3];
+	return ret;
+}
+
+/* Never fails the boot: without an answer the driver tries, and reports. */
+static void w5500_wait_ready(void)
+{
+	int64_t start = k_uptime_get();
+	uint8_t version = 0;
+	int ret;
+
+	if (!spi_is_ready_dt(&w5500_spi)) {
+		printk("Comm Ethernet: SPI not ready\n");
+		return;
+	}
+	ret = gpio_pin_configure_dt(&w5500_reset, GPIO_OUTPUT_INACTIVE);
+	if (ret < 0) {
+		printk("Comm Ethernet: cannot release ~RST: %d\n", ret);
+		return;
+	}
+	for (;;) {
+		ret = w5500_read_version(&version);
+		int waited = (int)(k_uptime_get() - start);
+
+		if (ret == 0 && version == W5500_VERSION) {
+			printk("Comm Ethernet: W5500 ready after %d ms\n", waited);
+			return;
+		}
+		if (waited >= W5500_READY_TIMEOUT_MS) {
+			printk("Comm Ethernet: no W5500 after %d ms (version 0x%02x, %d)\n",
+			       waited, version, ret);
+			return;
+		}
+		k_msleep(W5500_READY_POLL_MS);
+	}
+}
 
 static int comm_ethernet_power_up(void)
 {
@@ -71,6 +133,7 @@ static int comm_ethernet_power_up(void)
 	k_msleep(COMM_SLOT_POWER_SETTLE_MS);
 
 	printk("Comm Ethernet: slot powered, ~SPICS1/2 low\n");
+	w5500_wait_ready();
 	return 0;
 }
 
@@ -92,7 +155,11 @@ static int comm_ethernet_mac(void)
 	uint8_t id[16];
 	ssize_t n = hwinfo_get_device_id(id, sizeof(id));
 
-	if (!device_is_ready(eth) || api->set_config == NULL || n <= 0) {
+	if (!device_is_ready(eth)) {
+		printk("Comm Ethernet: the W5500 did not start, no network\n");
+		return 0;
+	}
+	if (api->set_config == NULL || n <= 0) {
 		printk("Comm Ethernet: no device ID, keeping a random MAC address\n");
 		return 0;
 	}
