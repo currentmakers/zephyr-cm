@@ -164,6 +164,8 @@ sub-address before a transfer to a multi-device module.
   upper 64 KiB), identification page 0x5A. No clash with the comm module EEPROM (0x50/0x51, ID page 0x58), the
   HDC2010 (0x40) or the TCA6424A (0x22) on the same channel. Until rev C the
   carrier identity is **hard-coded in the firmware**, with no hardware store; replace it when rev C exists.
+  **Corrected 2026-12-26:** in the released rev C, U4 is on the MCU's **main I2C bus** (SCL/SDA, in front of the
+  TCA9548A), not on ch0. The addresses are the same. Checked in the schematic's netlist; hardware-reference.md §3a, §5.1.
 - Q2: Which LED colour is on GPIO14 and which on GPIO15 on MCU7? **Answered 2026-12-03:** GPIO14 = red,
   GPIO15 = green.
 - Q3: ~~What do the SLOT_AVAIL[4:0] straps mean?~~ Answered from the netlist: R1–R3 pull up and R4–R5 pull down, so

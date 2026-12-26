@@ -150,7 +150,7 @@ ARMv8-M like MCU7, so it surfaces the ARMv8-M MPU work.
   A small driver or a
   `zephyr,gpio-watchdog`-style kicker on AUX2, enabled by AUX1 only after boot is complete. Long flash erases must kick it.
 - [ ] **T3.7 Carrier identity (Q1).** *(cm, rt)* Until rev C: hard-coded in the firmware, no hardware store. The comm
-  module stays slot 0. On rev C: read the carrier EEPROM (ch0, 0x52/0x53, see Q1) and drop the hard-coded identity.
+  module stays slot 0. On rev C: read the carrier EEPROM (main I2C bus, 0x52/0x53, see Q1) and drop the hard-coded identity.
 - [ ] **T3.8 Shield sample** `samples/carrier_bringup`: I2C mux scan per channel, read EEPROM headers of powered slots, carrier
   flash JEDEC/LittleFS test, LED chase, HDC2010 read, SLOT_AVAIL readout. *(cm)*
   Done when: it runs green on MCU2 + Colibri 8 rev B.

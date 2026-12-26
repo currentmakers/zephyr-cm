@@ -212,24 +212,48 @@ to the slot ground.
 | Unused slot pins | CTRL (47), USART1, USB, SWD, BOOT0 |
 | Power | POWER_3V3 from the carrier: switched by TCA6424A P00 on rev B, always on on rev C |
 
-## 5. Colibri EEPROM layout (I/O and comm modules)
+## 5. Colibri EEPROM layout
 
-From the wiki page Colibri_EEPROM_Layout. The canonical source is `colibri-io-eeprom.h` in colibri-sdk/colibri-runtime.
+From the wiki page Colibri_EEPROM_Layout. The canonical source is `colibri-io-eeprom.h` in colibri-sdk. This is the
+layout of I/O and comm modules; a carrier board differs in the upper 64 KB (§5.1).
 
 | Offset | Content |
 |--------|---------|
-| 0x0000 | fingerprint `0xDEADFACE`, a little-endian u32 (bytes `CE FA AD DE`). The wiki says `0xfacedead`, but the code (`manufacturing.py`, `slots.c`) is authoritative. |
+| 0x0000 | fingerprint `0xDEADFACE`, a little-endian u32 (bytes `CE FA AD DE`). |
 | 0x0004 | serial |
 | 0x0010 / 0x0014 / 0x0018 | vendor ID / model ID / revision |
 | 0x0020–0x003C | name and link pointers and lengths |
 | 0x0040 | PIC code length |
+| 0x0044 / 0x0048 | module descriptor: pointer and length, 0 = none (`module-descriptor.md` in colibri-sdk) |
 | 0x0080 | calibration (128 B) |
 | 0x0100 | test reports (256 B) |
-| 0x0200 | text (2 kB) |
+| 0x0200 | text area (3.5 kB): the strings and the module descriptor |
 | 0x1000 | vendor area (12 kB) |
 | 0x4000 | ARM PIC driver (8 kB) |
+| 0x6000 | reserved (8 kB) |
 | 0x8000 | vendor area (32 kB) |
 | 0x10000 | co-MCU vendor area (64 kB) |
+
+### 5.1 Carrier boards
+
+The carrier's own EEPROM (Colibri 8 rev C: U4, 0x52/0x53 on the MCU's main I2C bus, §3a) has the layout above, except
+for the upper 64 KB (decided 2026-12-26):
+
+| Offset | Content |
+|--------|---------|
+| 0x10000–0x1FFFF | **reserved for carrier-specific features** (64 kB). Vendors must not use it on a carrier board. |
+
+What is in it depends on the carrier: a feature may be missing on some, for example retained values on a future
+battery-powered device. Firmware must not assume that a carrier has a given feature. In use on the Colibri 8 from rev C:
+
+| Offset | Feature |
+|--------|---------|
+| 0x10000–0x17FFF | free, reserved |
+| 0x18000–0x1FFFF | Hakkas' retained values (32 kB; hakkas `specifications/05-app-lifecycle-persistence.md` §2.4) |
+
+A rev B carrier has no EEPROM: `eeprom0` (ch0, 0x50/0x51) is the comm module's there, whose upper 64 KB is vendor area.
+
+### 5.2 Vendor and model IDs
 
 Vendor/model IDs: CurrentMakers = 1. Colibri 3a = 1024, Colibri 8 = 1025, Colibri 8e = 1026.
 
